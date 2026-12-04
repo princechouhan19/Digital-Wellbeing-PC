@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Navbar } from "@/components/layout/navbar";
-import { Footer } from "@/components/layout/footer";
 import { siteConfig } from "@/config/site";
 import { ShieldCheck, Cpu, HeartHandshake, ArrowRight, Code2, Sparkles } from "lucide-react";
 
@@ -12,10 +10,7 @@ export const metadata: Metadata = {
 
 export default function AboutPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground">
-      <Navbar />
-
-      <main className="flex-1">
+    <main className="flex-1 bg-background text-foreground">
         {/* Hero */}
         <section className="py-20 md:py-28 border-b border-slate-200/80 dark:border-white/[0.06]">
           <div className="container mx-auto px-6 md:px-12 max-w-4xl">
@@ -111,8 +106,5 @@ export default function AboutPage() {
           </div>
         </section>
       </main>
-
-      <Footer />
-    </div>
   );
 }

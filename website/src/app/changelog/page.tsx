@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Navbar } from "@/components/layout/navbar";
-import { Footer } from "@/components/layout/footer";
 import { siteConfig } from "@/config/site";
 import { GitBranch, ArrowUpRight, Sparkles, Wrench, Zap } from "lucide-react";
 
@@ -64,10 +62,7 @@ function BadgeIcon({ type }: { type: string }) {
 
 export default function ChangelogPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground">
-      <Navbar />
-
-      <main className="flex-1">
+    <main className="flex-1 bg-background text-foreground">
         <section className="py-20 md:py-28 border-b border-slate-200/80 dark:border-white/[0.06]">
           <div className="container mx-auto px-6 md:px-12 max-w-4xl">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6">
@@ -141,8 +136,5 @@ export default function ChangelogPage() {
           </div>
         </section>
       </main>
-
-      <Footer />
-    </div>
   );
 }

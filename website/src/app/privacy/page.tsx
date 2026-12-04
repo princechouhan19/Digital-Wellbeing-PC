@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Navbar } from "@/components/layout/navbar";
-import { Footer } from "@/components/layout/footer";
 import { siteConfig } from "@/config/site";
 import { ShieldCheck } from "lucide-react";
 
@@ -12,10 +10,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground">
-      <Navbar />
-
-      <main className="flex-1 py-20 md:py-28">
+    <main className="flex-1 bg-background text-foreground py-20 md:py-28">
         <div className="container mx-auto px-6 md:px-12 max-w-3xl space-y-10">
           <header className="space-y-4 border-b border-slate-200/80 dark:border-white/[0.08] pb-8">
             <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-dw-emerald">
@@ -78,8 +73,5 @@ export default function PrivacyPage() {
           </div>
         </div>
       </main>
-
-      <Footer />
-    </div>
   );
 }
