@@ -65,41 +65,40 @@ export default function Home() {
         {/* ===================================================
             HERO SECTION WITH LIVE INTERACTIVE SOFTWARE DEMO
         =================================================== */}
-        <section className="relative pt-32 pb-20 md:pt-40 md:pb-28 overflow-hidden text-center">
+        <section className="relative pt-28 pb-16 md:pt-36 md:pb-24 overflow-hidden text-left">
           {/* Ambient Glow / Radial Gradients */}
           <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[720px] h-[380px] bg-gradient-to-tr from-dw-emerald/15 via-dw-amber/10 to-transparent blur-[150px] pointer-events-none -z-10" />
 
-          <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
+          <div className="container mx-auto px-4 sm:px-6 max-w-7xl">
             <motion.div
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, ease: "easeOut" }}
-              className="space-y-6"
+              className="space-y-8"
             >
               {/* Category Pill Tag */}
-              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-slate-100/80 dark:bg-surface border border-slate-200 dark:border-border text-[11px] font-mono uppercase tracking-[0.2em] text-slate-800 dark:text-foreground/80 backdrop-blur-md">
+              <div className="inline-flex items-center gap-2 text-xs sm:text-sm font-mono uppercase tracking-[0.12em] text-slate-700 dark:text-foreground/80">
                 <span className="w-1.5 h-1.5 rounded-full bg-dw-emerald animate-pulse" />
                 <span>Windows 10 & 11 (64-bit) · Native PySide6</span>
               </div>
 
               {/* Bold Headline */}
-              <h1 className="text-4xl sm:text-6xl md:text-7xl font-bold tracking-tight text-slate-900 dark:text-foreground leading-[1.1] max-w-4xl mx-auto">
-                Control your machine. <br />
-                <span className="text-slate-800 dark:text-foreground/80 font-semibold">
-                  Not the other way around.
-                </span>
+              <div className="grid lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+              <div className="lg:col-span-5 space-y-6">
+              <h1 className="text-5xl sm:text-6xl md:text-7xl font-semibold tracking-[-0.055em] text-slate-950 dark:text-foreground leading-[1.02] max-w-xl">
+                Make room for <span className="text-emerald-700 dark:text-emerald-400">what matters.</span>
               </h1>
 
               {/* Subtext */}
-              <p className="text-base sm:text-xl text-slate-700 dark:text-foreground/75 max-w-2xl mx-auto leading-relaxed font-normal">
-                Digital Wellbeing is an Apple-grade digital wellbeing and attention-control system for Windows. It tracks your screen time, enforces boundaries, and filters the web — completely locally with zero telemetry.
+              <p className="text-base sm:text-lg text-slate-700 dark:text-foreground/75 max-w-lg leading-relaxed font-normal">
+                A quieter, more intentional way to use your Windows PC. Understand your habits, set boundaries, and protect your focus — with your data kept on your device.
               </p>
 
               {/* Primary Download CTAs */}
-              <div className="pt-2 pb-2 flex flex-wrap items-center justify-center gap-3">
+              <div className="pt-1 pb-1 flex flex-wrap items-center gap-3">
                 <a
                   href="/api/download"
-                  className="inline-flex items-center gap-3 px-8 py-3.5 rounded-full text-sm sm:text-base font-semibold transition-all duration-200 bg-slate-900 text-white dark:bg-foreground dark:text-background hover:opacity-90 shadow-xl glow-emerald cursor-pointer group"
+                  className="inline-flex items-center gap-3 px-6 py-3.5 rounded-xl text-sm sm:text-base font-semibold transition-all duration-200 bg-emerald-700 text-white hover:bg-emerald-800 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400 cursor-pointer group"
                   title="Download for Windows"
                 >
                   <Download className="w-5 h-5 transition-transform duration-200 group-hover:-translate-y-0.5" />
@@ -109,23 +108,32 @@ export default function Home() {
                   href="https://github.com/princechouhan19/Digital-Wellbeing-PC"
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full text-sm font-semibold transition-all duration-200 bg-slate-100 dark:bg-surface border border-slate-200 dark:border-border text-slate-900 dark:text-foreground hover:bg-slate-200/80 dark:hover:bg-white/10"
+                  className="inline-flex items-center gap-2 px-4 py-3.5 text-sm font-semibold transition-all duration-200 text-slate-800 dark:text-foreground underline underline-offset-4 decoration-slate-300 hover:decoration-current"
                 >
                   <span>View on GitHub</span>
                 </a>
               </div>
 
-              <p className="text-xs font-mono text-slate-600 dark:text-foreground/60">
-                Windows 10 / 11 (64-bit) · Inno Setup installer · Free &amp; local-first
+              <p className="text-sm text-slate-600 dark:text-foreground/70">
+                Free for Windows 10 &amp; 11 · No account required
               </p>
+              </div>
+              <div className="lg:col-span-7 relative">
+                <div className="absolute -inset-5 rounded-[2rem] bg-emerald-100/70 dark:bg-emerald-950/30 blur-2xl -z-10" />
+                <div className="rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl shadow-slate-900/10 dark:border-white/10 dark:bg-[#10151b]">
+                  <Image src="/images/app/home-light.png" alt="Digital Wellbeing dashboard showing daily activity and focus controls" width={1600} height={1000} priority className="w-full rounded-xl" />
+                </div>
+                <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">Your day at a glance · Stored locally on this PC</p>
+              </div>
+              </div>
 
               {/* Interactive App Banner / Prompt */}
-              <div className="pt-8 pb-2 flex flex-col items-center justify-center gap-2">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-dw-emerald/10 border border-dw-emerald/30 text-[11px] font-mono text-dw-emerald font-semibold uppercase tracking-wider">
+              <div className="pt-8 pb-2 flex flex-col items-start gap-2">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-dw-emerald/10 border border-dw-emerald/30 text-xs sm:text-sm font-mono text-dw-emerald font-semibold uppercase tracking-wide">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Interactive Live Software Demo · Click Below to Test</span>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-foreground/65 max-w-md">
+                <p className="text-sm text-slate-600 dark:text-foreground/70 max-w-lg">
                   Interact with real app pages: switch between modules, start a focus sprint, test PIN unlocking, adjust quotas, and toggle themes.
                 </p>
               </div>
@@ -138,7 +146,7 @@ export default function Home() {
               </div>
 
               {/* Native Architecture Spec Badges */}
-              <div className="pt-4 flex flex-wrap items-center justify-center gap-6 text-xs text-slate-600 dark:text-foreground/70 font-mono">
+              <div className="pt-4 flex flex-wrap items-center justify-start gap-x-8 gap-y-3 text-sm text-slate-600 dark:text-foreground/75">
                 <div className="flex items-center gap-2">
                   <Cpu className="w-4 h-4 text-dw-emerald" />
                   <span>Sub-25MB RAM Footprint</span>
@@ -166,13 +174,13 @@ export default function Home() {
         <section id="capabilities" className="scroll-mt-28 py-24 md:py-32 border-t border-slate-200 dark:border-border bg-slate-50/60 dark:bg-[#07090c] relative">
           <div className="container mx-auto px-6 max-w-6xl text-center">
             <div className="max-w-2xl mx-auto mb-14 space-y-3">
-              <span className="text-[11px] font-mono tracking-[0.2em] text-dw-emerald uppercase font-semibold">
+              <span className="text-xs sm:text-sm font-mono tracking-[0.14em] text-dw-emerald uppercase font-semibold">
                 SYSTEM ARCHITECTURE
               </span>
               <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-slate-900 dark:text-foreground">
                 Engineered for focus. Tested for safety.
               </h2>
-              <p className="text-sm md:text-base text-slate-700 dark:text-foreground/75 leading-relaxed">
+              <p className="text-base md:text-lg text-slate-700 dark:text-foreground/75 leading-relaxed">
                 Explore the foundational capabilities engineered to give you complete mechanical control over your operating system.
               </p>
             </div>
@@ -188,14 +196,14 @@ export default function Home() {
         <section id="themes" className="scroll-mt-28 py-24 md:py-32 border-t border-slate-200 dark:border-border relative">
           <div className="container mx-auto px-6 max-w-5xl">
             <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
-              <span className="text-[11px] font-mono tracking-[0.2em] text-dw-amber uppercase font-semibold flex items-center justify-center gap-1.5">
+              <span className="text-xs sm:text-sm font-mono tracking-[0.14em] text-dw-amber uppercase font-semibold flex items-center justify-center gap-1.5">
                 <Palette className="w-3.5 h-3.5" />
                 <span>THEME THAT FITS YOUR WORKSPACE</span>
               </span>
               <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-slate-900 dark:text-foreground">
                 Crafted for day and night.
               </h2>
-              <p className="text-sm md:text-base text-slate-700 dark:text-foreground/75 leading-relaxed">
+              <p className="text-base md:text-lg text-slate-700 dark:text-foreground/75 leading-relaxed">
                 Digital Wellbeing supports Dark and Light themes, with clean typography, high-contrast analytics, and soft translucent materials tailored to any ambient lighting.
               </p>
             </div>
@@ -311,31 +319,31 @@ export default function Home() {
               <div className="lg:col-span-6">
                 <div className="space-y-4">
                   <div className="p-6 rounded-2xl glass-card border border-slate-200 dark:border-border text-left">
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-foreground uppercase tracking-wide flex items-center gap-2">
+                    <h4 className="text-base font-bold text-slate-900 dark:text-foreground uppercase tracking-wide flex items-center gap-2">
                       <Zap className="w-4 h-4 text-dw-amber" />
                       <span>Zero Friction Negotiation</span>
                     </h4>
-                    <p className="text-xs text-slate-700 dark:text-foreground/75 mt-2 leading-relaxed">
+                    <p className="text-sm text-slate-700 dark:text-foreground/75 mt-2 leading-relaxed">
                       Lock your game clients and social platforms into Deep Focus sessions. The barrier is physical and intentional, not psychological.
                     </p>
                   </div>
 
                   <div className="p-6 rounded-2xl glass-card border border-slate-200 dark:border-border text-left">
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-foreground uppercase tracking-wide flex items-center gap-2">
+                    <h4 className="text-base font-bold text-slate-900 dark:text-foreground uppercase tracking-wide flex items-center gap-2">
                       <Terminal className="w-4 h-4 text-dw-emerald" />
                       <span>Protected Process Architecture</span>
                     </h4>
-                    <p className="text-xs text-slate-700 dark:text-foreground/75 mt-2 leading-relaxed">
+                    <p className="text-sm text-slate-700 dark:text-foreground/75 mt-2 leading-relaxed">
                       Windows system processes (`explorer.exe`, `dwm.exe`, background services) are strictly immune to termination, keeping your PC stable.
                     </p>
                   </div>
 
                   <div className="p-6 rounded-2xl glass-card border border-slate-200 dark:border-border text-left">
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-foreground uppercase tracking-wide flex items-center gap-2">
+                    <h4 className="text-base font-bold text-slate-900 dark:text-foreground uppercase tracking-wide flex items-center gap-2">
                       <Moon className="w-4 h-4 text-indigo-500" />
                       <span>Circadian Sleep Guard</span>
                     </h4>
-                    <p className="text-xs text-slate-700 dark:text-foreground/75 mt-2 leading-relaxed">
+                    <p className="text-sm text-slate-700 dark:text-foreground/75 mt-2 leading-relaxed">
                       Prevents late-night passive video bingeing by safely sleeping the computer when user inactivity is verified.
                     </p>
                   </div>
@@ -351,13 +359,13 @@ export default function Home() {
         <section id="privacy" className="scroll-mt-28 py-24 md:py-32 border-t border-slate-200 dark:border-border relative">
           <div className="container mx-auto px-6 max-w-5xl">
             <div className="text-center max-w-2xl mx-auto mb-16 space-y-3">
-              <span className="text-[11px] font-mono tracking-[0.2em] text-dw-emerald uppercase font-semibold">
+              <span className="text-xs sm:text-sm font-mono tracking-[0.14em] text-dw-emerald uppercase font-semibold">
                 PRIVACY FIRST · LOCAL ONLY
               </span>
               <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-slate-900 dark:text-foreground">
                 Your data never leaves your hard drive.
               </h2>
-              <p className="text-sm md:text-base text-slate-700 dark:text-foreground/75 leading-relaxed">
+              <p className="text-base md:text-lg text-slate-700 dark:text-foreground/75 leading-relaxed">
                 Privacy is not a feature we toggle on. It is the fundamental architecture of Digital Wellbeing.
               </p>
             </div>
@@ -366,7 +374,7 @@ export default function Home() {
               <div className="p-6 rounded-2xl glass-card border border-slate-200 dark:border-border space-y-3">
                 <HardDrive className="w-6 h-6 text-dw-emerald" />
                 <h4 className="text-base font-bold text-slate-900 dark:text-foreground">100% Local SQLite</h4>
-                <p className="text-xs text-slate-700 dark:text-foreground/75 leading-relaxed">
+                <p className="text-sm text-slate-700 dark:text-foreground/75 leading-relaxed">
                   Every application timestamp and session event is committed directly to a local SQLite database in your user folder.
                 </p>
               </div>
@@ -374,7 +382,7 @@ export default function Home() {
               <div className="p-6 rounded-2xl glass-card border border-slate-200 dark:border-border space-y-3">
                 <EyeOff className="w-6 h-6 text-dw-amber" />
                 <h4 className="text-base font-bold text-slate-900 dark:text-foreground">No Telemetry or Tracking</h4>
-                <p className="text-xs text-slate-700 dark:text-foreground/75 leading-relaxed">
+                <p className="text-sm text-slate-700 dark:text-foreground/75 leading-relaxed">
                   No telemetry pings, no usage beacons, no analytics servers, and no third-party data broker partnerships.
                 </p>
               </div>
@@ -382,7 +390,7 @@ export default function Home() {
               <div className="p-6 rounded-2xl glass-card border border-slate-200 dark:border-border space-y-3">
                 <ShieldCheck className="w-6 h-6 text-indigo-500" />
                 <h4 className="text-base font-bold text-slate-900 dark:text-foreground">No Account Required</h4>
-                <p className="text-xs text-slate-700 dark:text-foreground/75 leading-relaxed">
+                <p className="text-sm text-slate-700 dark:text-foreground/75 leading-relaxed">
                   The desktop app functions completely offline without sign-in, cloud sync, or remote dependencies.
                 </p>
               </div>
@@ -409,7 +417,7 @@ export default function Home() {
               <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-slate-900 dark:text-foreground">
                 Experience intentional computing.
               </h2>
-              <p className="text-sm md:text-base text-slate-700 dark:text-foreground/75 max-w-lg mx-auto leading-relaxed">
+              <p className="text-base md:text-lg text-slate-700 dark:text-foreground/75 max-w-lg mx-auto leading-relaxed">
                 Digital Wellbeing is free to download and local-first. No account, email signup, or cloud sync is required.
               </p>
             </div>
@@ -423,7 +431,7 @@ export default function Home() {
                 <Download className="w-5 h-5 transition-transform duration-200 group-hover:-translate-y-0.5" />
                 <span>Download for Windows</span>
               </a>
-              <p className="text-[11px] font-mono text-slate-600 dark:text-foreground/65 font-medium">
+              <p className="text-sm text-slate-600 dark:text-foreground/70 font-medium">
                 Windows 10 / Windows 11 (64-bit) · Independent Software
               </p>
             </div>

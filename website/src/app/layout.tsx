@@ -10,8 +10,8 @@ import { SpeedInsights } from "@vercel/speed-insights/next"
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" })
 
 export const viewport: Viewport = {
-  themeColor: "#080a0d",
-  colorScheme: "dark",
+  themeColor: "#f7f8f5",
+  colorScheme: "light dark",
 }
 
 export const metadata: Metadata = {
@@ -107,11 +107,11 @@ export default function RootLayout({
   }
 
   return (
-    <html lang="en" className="dark scroll-smooth" style={{ colorScheme: "dark" }}>
+    <html lang="en" className="light scroll-smooth" style={{ colorScheme: "light" }}>
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("dw-website-theme")||localStorage.getItem("dw-website-theme");if(t==="light"||(!t&&window.matchMedia&&!window.matchMedia("(prefers-color-scheme: dark)").matches)){document.documentElement.classList.remove("dark");document.documentElement.classList.add("light");document.documentElement.style.colorScheme="light";}else{document.documentElement.classList.remove("light");document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";}}catch(e){}})();`
+            __html: `(function(){try{var t=localStorage.getItem("dw-website-theme")||"light";if(t==="dark"){document.documentElement.classList.remove("light");document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";}else{document.documentElement.classList.remove("dark");document.documentElement.classList.add("light");document.documentElement.style.colorScheme="light";}}catch(e){}})();`
           }}
         />
         <script
@@ -123,7 +123,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
         />
       </head>
-      <body className={`${inter.variable} min-h-screen bg-background font-sans antialiased text-foreground selection:bg-dw-emerald/20 selection:text-white`}>
+      <body suppressHydrationWarning className={`${inter.variable} min-h-screen bg-background font-sans antialiased text-foreground selection:bg-dw-emerald/20 selection:text-white`}>
         <Navbar />
         {children}
         <Footer />
