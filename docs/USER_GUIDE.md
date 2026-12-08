@@ -1,6 +1,6 @@
 # Digital Wellbeing for Windows — User Guide
 
-Welcome to **Digital Wellbeing for Windows** (v4.4.0). This guide covers everything you need to know to take back control of your screen time, eliminate digital distractions, manage focused tasks with our ambient dynamic island, protect sensitive applications, and browse safely.
+Welcome to **Digital Wellbeing for Windows** (v4.4.6). This guide covers everything you need to know to take back control of your screen time, eliminate digital distractions, manage focused tasks with our ambient dynamic island, protect sensitive applications, and browse safely.
 
 ---
 
@@ -38,7 +38,7 @@ Computers are powerful tools, but modern applications and websites are engineere
 ## 2. Installation & First-Time Setup
 
 ### Running the Installer
-1. Download `DigitalWellbeingSetup-4.4.1.exe` from the official website or releases page.
+1. Download `DigitalWellbeingSetup-4.4.6.exe` from the official website or releases page.
 2. Launch the installer. Follow the setup wizard prompts.
 3. Once completed, Digital Wellbeing will launch automatically and add a shortcut to your Start Menu and Desktop.
 

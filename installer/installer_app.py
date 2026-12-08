@@ -28,7 +28,7 @@ def _load_app_version() -> str:
                         return str(v)
     except Exception:
         pass
-    return "4.4.4"
+    return "4.4.6"
 
 APP, VER, EXE = "Digital Wellbeing", _load_app_version(), "DigitalWellbeing.exe"
 ACCENT, BG, CARD, LINE = "#3E8BFF", "#0B0B0E", "#17171D", "#26262D"

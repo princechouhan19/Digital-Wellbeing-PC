@@ -1,4 +1,4 @@
-# Digital Wellbeing full build pipeline — run from anywhere; it always operates on the repo root.
+﻿# Digital Wellbeing full build pipeline — run from anywhere; it always operates on the repo root.
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path $PSScriptRoot -Parent
 Set-Location $repoRoot
@@ -12,14 +12,16 @@ if (Test-Path $venvScripts) {
 }
 
 Write-Host "== 1/4  Building Digital Wellbeing app ==" -ForegroundColor Cyan
-pyinstaller digital_wellbeing.spec --noconfirm
+python -m PyInstaller digital_wellbeing.spec --clean --noconfirm
+if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed for digital_wellbeing.spec ($LASTEXITCODE)" }
 if (Test-Path "assets") {
     Copy-Item "assets" "dist\DigitalWellbeing\assets" -Recurse -Force
 }
 & "$PSScriptRoot\sign_artifact.ps1" "dist\DigitalWellbeing\DigitalWellbeing.exe"
 
 Write-Host "== 2/4  Building uninstaller ==" -ForegroundColor Cyan
-pyinstaller installer\uninstaller.spec --noconfirm
+python -m PyInstaller installer\uninstaller.spec --clean --noconfirm
+if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed for uninstaller.spec ($LASTEXITCODE)" }
 & "$PSScriptRoot\sign_artifact.ps1" "dist\Uninstall Digital Wellbeing.exe"
 
 Write-Host "== 3/4  Staging payload ==" -ForegroundColor Cyan
@@ -31,7 +33,8 @@ Copy-Item "dist\Uninstall Digital Wellbeing.exe" $payload -Force
 
 Write-Host "== 4/4  Building installer ==" -ForegroundColor Cyan
 $env:DW_PAYLOAD = (Resolve-Path $payload).Path
-pyinstaller installer\installer.spec --noconfirm
+python -m PyInstaller installer\installer.spec --clean --noconfirm
+if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed for installer.spec ($LASTEXITCODE)" }
 & "$PSScriptRoot\sign_artifact.ps1" "dist\Digital Wellbeing Setup.exe"
 
 $version = (Get-Content (Join-Path $repoRoot "version.json") -Raw | ConvertFrom-Json).version

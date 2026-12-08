@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.4.6] — 2026-12-08
+
+### Added
+- **YouTube Keyword Overlay & Click Blocker** (`protection/focus_manager.py`, `assets/browser_extension/`):
+  - Wired `ContentGuard` custom blocklist keywords into the `/v1/rules` loopback bridge endpoint (`content_guard_enabled`, `blocked_keywords`).
+  - Added `content/youtube_keyword_blocker.js` to the companion Manifest V3 browser extension to overlay blocked YouTube video cards and prevent clicks on matching keywords.
+
+### Improved
+- **Website Accessibility, Motion & Performance** (`website/`):
+  - Added `:focus-visible` ring styling, `prefers-reduced-motion` support (`MotionConfig reducedMotion="user"` and CSS media queries), and proper ARIA tab/pressed semantics.
+  - Added `next/dynamic` lazy loading for `SoftwareDemo` and `CapabilitiesCanvas`, staggered hero entrance, and consistent section container edges.
+
 ## [4.4.5] — 2026-11-02
 
 ### Added

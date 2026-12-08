@@ -381,6 +381,18 @@ class FocusManager(QObject):
                 if norm:
                     blocked_domains.append(norm)
 
+        blocked_keywords = []
+        content_guard_enabled = False
+        try:
+            from protection.content_guard import ContentGuard
+
+            guard = ContentGuard.instance()
+            content_guard_enabled = bool(guard.enabled)
+            if content_guard_enabled:
+                blocked_keywords = list(guard.custom_items)
+        except Exception as exc:
+            logger.debug("[FOCUS] Content guard keywords unavailable: %s", exc)
+
         return {
             "ok": True,
             "focus_active": self._is_active,
@@ -389,6 +401,8 @@ class FocusManager(QObject):
             "session_total_seconds": self._session_total_seconds,
             "rules": rules_list,
             "blocked_domains": blocked_domains,
+            "content_guard_enabled": content_guard_enabled,
+            "blocked_keywords": blocked_keywords,
             "revision": getattr(self, "_rules_revision", 1),
         }
 

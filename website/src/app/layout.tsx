@@ -107,7 +107,7 @@ export default function RootLayout({
   }
 
   return (
-    <html lang="en" className="light scroll-smooth" style={{ colorScheme: "light" }}>
+    <html lang="en" className="light" style={{ colorScheme: "light" }}>
       <head>
         <script
           dangerouslySetInnerHTML={{

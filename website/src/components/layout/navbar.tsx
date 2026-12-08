@@ -92,15 +92,17 @@ export function Navbar() {
         <div className="flex items-center gap-2">
           {/* Theme toggle */}
           <button
+            type="button"
             onClick={toggleTheme}
-            aria-label="Toggle theme"
-            className="p-2 rounded-full text-slate-700 dark:text-foreground/70 hover:text-slate-950 dark:hover:text-foreground hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+            aria-pressed={theme === "dark"}
+            className="min-h-10 min-w-10 flex items-center justify-center rounded-full text-slate-700 dark:text-foreground/70 hover:text-slate-950 dark:hover:text-foreground hover:bg-black/[0.05] dark:hover:bg-white/[0.06] active:scale-[0.96] transition-[transform,color,background-color] duration-150 ease-out cursor-pointer"
             title={theme === "dark" ? "Switch to Light Theme" : "Switch to Dark Theme"}
           >
             {theme === "dark" ? (
-              <Sun className="w-4 h-4 text-dw-amber" />
+              <Sun className="w-4 h-4 text-dw-amber" aria-hidden="true" />
             ) : (
-              <Moon className="w-4 h-4 text-indigo-600" />
+              <Moon className="w-4 h-4 text-indigo-600" aria-hidden="true" />
             )}
           </button>
 
@@ -108,17 +110,17 @@ export function Navbar() {
             href={siteConfig.links.github}
             target="_blank"
             rel="noreferrer"
-            className="hidden sm:inline-flex text-sm font-medium text-slate-700 dark:text-foreground/70 hover:text-slate-950 dark:hover:text-foreground transition-colors px-2.5 py-1.5"
+            className="hidden sm:inline-flex text-sm font-medium text-slate-700 dark:text-foreground/70 hover:text-slate-950 dark:hover:text-foreground transition-colors px-2.5 py-2 rounded-lg"
           >
             GitHub
           </Link>
 
           <a
             href="/api/download"
-            className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 cursor-pointer bg-emerald-700 text-white dark:bg-emerald-500 dark:text-slate-950 hover:opacity-90"
+            className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-semibold active:scale-[0.96] transition-[transform,opacity] duration-150 ease-out cursor-pointer bg-emerald-700 text-white dark:bg-emerald-500 dark:text-slate-950 hover:opacity-90"
             title="Download Digital Wellbeing for Windows"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Download</span>
           </a>
         </div>

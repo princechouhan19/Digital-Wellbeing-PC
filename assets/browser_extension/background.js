@@ -202,6 +202,8 @@ async function syncRules(force = false) {
       session_total_seconds: Number(data.session_total_seconds) || 0,
       rules: Array.isArray(data.rules) ? data.rules : [],
       blocked_domains: Array.isArray(data.blocked_domains) ? data.blocked_domains : [],
+      content_guard_enabled: Boolean(data.content_guard_enabled),
+      blocked_keywords: Array.isArray(data.blocked_keywords) ? data.blocked_keywords : [],
       revision: data.revision || 0,
       lastSync: now,
       connected: true,
