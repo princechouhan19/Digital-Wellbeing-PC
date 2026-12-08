@@ -745,6 +745,40 @@ class SettingsPage(QWidget):
         cl.addWidget(remove, 0, Qt.AlignmentFlag.AlignRight)
 
         layout.addWidget(custom)
+
+        # ── Blocked topics & keywords ────────────────────────────────────────
+        layout.addWidget(self._create_section_title("Blocked topics & keywords"))
+
+        topics = QFrame()
+        topics.setObjectName("settings_card")
+        tl = QVBoxLayout(topics)
+        tl.setContentsMargins(18, 14, 18, 14)
+        tl.setSpacing(10)
+
+        t_header = QHBoxLayout()
+        t_title = QLabel("Blocked topics & keywords (YouTube & content)")
+        t_title.setObjectName("setting_label")
+        t_header.addWidget(t_title)
+        t_header.addStretch()
+        t_add = QPushButton("Add topic or keyword")
+        t_add.setObjectName("secondary_action_btn")
+        t_add.clicked.connect(self._add_topic_guard_rule)
+        t_header.addWidget(t_add)
+        tl.addLayout(t_header)
+
+        self._pc_topic_list = QListWidget()
+        self._pc_topic_list.setMaximumHeight(150)
+        for value in guard.custom_items:
+            if "." not in value and "/" not in value:
+                self._pc_topic_list.addItem(value)
+        tl.addWidget(self._pc_topic_list)
+
+        t_remove = QPushButton("Remove selected")
+        t_remove.setObjectName("secondary_action_btn")
+        t_remove.clicked.connect(self._remove_topic_guard_rule)
+        tl.addWidget(t_remove, 0, Qt.AlignmentFlag.AlignRight)
+
+        layout.addWidget(topics)
         layout.addStretch()
         return page
 
@@ -760,6 +794,29 @@ class SettingsPage(QWidget):
         if item:
             ContentGuard.instance().remove_custom(item.text())
             self._pc_custom_list.takeItem(self._pc_custom_list.row(item))
+
+    def _add_topic_guard_rule(self) -> None:
+        from protection.content_guard import ContentGuard
+        value, ok = QInputDialog.getText(
+            self,
+            "Add blocked topic or keyword",
+            "Topic or keyword (for example, free fire or s8ul):",
+        )
+        if ok and value.strip() and ContentGuard.instance().add_custom(value.strip()):
+            self._pc_topic_list.addItem(value.strip())
+            self._pc_custom_list.addItem(value.strip())
+
+    def _remove_topic_guard_rule(self) -> None:
+        from protection.content_guard import ContentGuard
+        item = self._pc_topic_list.currentItem()
+        if item:
+            text = item.text()
+            ContentGuard.instance().remove_custom(text)
+            self._pc_topic_list.takeItem(self._pc_topic_list.row(item))
+            for i in range(self._pc_custom_list.count()):
+                if self._pc_custom_list.item(i).text() == text:
+                    self._pc_custom_list.takeItem(i)
+                    break
 
     def _build_productivity_page(self) -> QWidget:
         page = QWidget()
