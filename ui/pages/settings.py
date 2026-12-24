@@ -432,33 +432,49 @@ class SettingsPage(QWidget):
     def _setup_ui(self) -> None:
         layout = QVBoxLayout(self)
         layout.setContentsMargins(32, 28, 32, 28)
-        layout.setSpacing(24)
+        layout.setSpacing(20)
 
-        # Header Title (Clean, no permanent status banners or watermarks)
+        # Quiet, clear page header following the product type scale.
         title_box = QVBoxLayout()
-        title_box.setSpacing(4)
+        title_box.setSpacing(6)
+
+        eyebrow = QLabel("PREFERENCES")
+        eyebrow.setObjectName("settings_eyebrow")
 
         title = QLabel("Settings")
         title.setObjectName("page_title")
-        subtitle = QLabel("Make Digital Wellbeing yours — appearance, tracking, protections, and your data.")
+        subtitle = QLabel("Shape how Digital Wellbeing works for you.")
         subtitle.setObjectName("page_subtitle")
+        title_box.addWidget(eyebrow)
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
         layout.addLayout(title_box)
 
-        # Split layout for Sidebar + Stack
+        # Navigation and content sit on a shared, restrained surface system.
         split_layout = QHBoxLayout()
-        split_layout.setSpacing(24)
+        split_layout.setSpacing(20)
         
-        # Left Sidebar (QListWidget)
+        nav_panel = QFrame()
+        nav_panel.setObjectName("settings_nav_panel")
+        nav_layout = QVBoxLayout(nav_panel)
+        nav_layout.setContentsMargins(10, 14, 10, 12)
+        nav_layout.setSpacing(10)
+
+        nav_heading = QLabel("YOUR SETTINGS")
+        nav_heading.setObjectName("settings_nav_heading")
+        nav_layout.addWidget(nav_heading)
+
         self._sidebar = QListWidget()
         self._sidebar.setObjectName("settings_sidebar")
-        self._sidebar.setFixedWidth(200)
+        self._sidebar.setMinimumWidth(190)
+        self._sidebar.setMaximumWidth(220)
         self._sidebar.currentRowChanged.connect(self._on_sidebar_changed)
-        split_layout.addWidget(self._sidebar)
+        nav_layout.addWidget(self._sidebar, 1)
+        split_layout.addWidget(nav_panel)
 
-        # Right Stacked Widget
+        # Right content stack keeps existing settings and controls intact.
         self._stack = QStackedWidget()
+        self._stack.setObjectName("settings_content_stack")
         split_layout.addWidget(self._stack, 1)
         
         layout.addLayout(split_layout, 1)
@@ -466,7 +482,7 @@ class SettingsPage(QWidget):
         # Build Pages
         self._build_pages()
         
-        # Bottom Save button row (Clean, no watermark)
+        # Keep the save action visually separate from the settings content.
         save_row = QHBoxLayout()
         save_row.addStretch()
         
@@ -1688,7 +1704,7 @@ class SettingsPage(QWidget):
         row = QFrame()
         row.setObjectName("settings_card")
         layout = QHBoxLayout(row)
-        layout.setContentsMargins(18, 14, 18, 14)
+        layout.setContentsMargins(20, 18, 20, 18)
         col = QVBoxLayout()
         col.setSpacing(3)
         lbl = QLabel(title)
@@ -1708,7 +1724,7 @@ class SettingsPage(QWidget):
         row = QFrame()
         row.setObjectName("settings_card")
         layout = QHBoxLayout(row)
-        layout.setContentsMargins(18, 14, 18, 14)
+        layout.setContentsMargins(20, 18, 20, 18)
         col = QVBoxLayout()
         col.setSpacing(3)
         lbl = QLabel(title)
@@ -1731,7 +1747,7 @@ class SettingsPage(QWidget):
         row = QFrame()
         row.setObjectName("settings_card")
         layout = QHBoxLayout(row)
-        layout.setContentsMargins(18, 14, 18, 14)
+        layout.setContentsMargins(20, 18, 20, 18)
         col = QVBoxLayout()
         col.setSpacing(3)
         lbl = QLabel(title)
@@ -1755,7 +1771,7 @@ class SettingsPage(QWidget):
         row = QFrame()
         row.setObjectName("settings_card")
         layout = QHBoxLayout(row)
-        layout.setContentsMargins(18, 14, 18, 14)
+        layout.setContentsMargins(20, 18, 20, 18)
         col = QVBoxLayout()
         col.setSpacing(3)
         lbl = QLabel(title)
@@ -1776,6 +1792,8 @@ class SettingsPage(QWidget):
         return edit, row
 
     def _on_sidebar_changed(self, index: int):
+        if index < 0:
+            return
         self._stack.setCurrentIndex(index)
 
     def _on_theme_selected(self, theme_val: str) -> None:
@@ -1843,6 +1861,12 @@ class SettingsPage(QWidget):
         tm = ThemeManager.instance()
         
         self.setStyleSheet(f"""
+            QLabel#settings_eyebrow {{
+                color: {tm.color('text_muted')};
+                font-size: 10px;
+                font-weight: 700;
+                letter-spacing: 1.4px;
+            }}
             QLabel#page_title {{
                 font-size: 26px;
                 font-weight: 700;
@@ -1856,17 +1880,17 @@ class SettingsPage(QWidget):
                 line-height: 1.4;
             }}
             QLabel#section_header {{
-                font-size: 12px;
-                font-weight: 600;
+                font-size: 10px;
+                font-weight: 700;
                 color: {tm.color('text_muted')};
-                letter-spacing: -0.1px;
-                margin-top: 6px;
-                margin-bottom: 2px;
+                letter-spacing: 0.8px;
+                margin-top: 8px;
+                margin-bottom: 4px;
             }}
             QLabel#setting_label {{
                 color: {tm.color('text_main')};
-                font-size: 14px;
-                font-weight: 700;
+                font-size: 13px;
+                font-weight: 600;
             }}
             QLabel#setting_desc {{
                 color: {tm.color('text_sub')};
@@ -1879,10 +1903,22 @@ class SettingsPage(QWidget):
                 font-weight: 700;
             }}
             
-            QFrame#settings_card {{ 
-                background-color: {tm.color('card_bg')}; 
-                border-radius: 12px; 
-                border: 1px solid {tm.color('border')}; 
+            QFrame#settings_nav_panel {{
+                background-color: {tm.color('surface_secondary')};
+                border-radius: 14px;
+                border: 1px solid {tm.color('border')};
+            }}
+            QLabel#settings_nav_heading {{
+                color: {tm.color('text_muted')};
+                font-size: 10px;
+                font-weight: 700;
+                letter-spacing: 1.1px;
+                padding: 2px 10px 4px 10px;
+            }}
+            QFrame#settings_card {{
+                background-color: {tm.color('card_bg')};
+                border-radius: 14px;
+                border: 1px solid {tm.color('border')};
             }}
             
             QListWidget#settings_sidebar {{
@@ -1894,10 +1930,10 @@ class SettingsPage(QWidget):
             QListWidget#settings_sidebar::item {{
                 background: transparent;
                 color: {tm.color('text_sub')};
-                padding: 10px 14px;
-                border-radius: 8px;
-                margin-bottom: 4px;
-                font-weight: 600;
+                padding: 10px 12px;
+                border-radius: 10px;
+                margin: 1px 0px;
+                font-weight: 500;
                 font-size: 13px;
                 border: 1px solid transparent;
             }}
@@ -1908,8 +1944,8 @@ class SettingsPage(QWidget):
             QListWidget#settings_sidebar::item:selected {{
                 background: {tm.color('accent_emerald_bg')};
                 color: {tm.color('accent')};
-                font-weight: 700;
-                border: 1px solid {tm.color('accent_emerald_bg')};
+                font-weight: 600;
+                border: 1px solid {tm.color('accent_tint_border')};
             }}
             
             QComboBox, QSpinBox, QLineEdit#settings_line_edit {{
@@ -1957,10 +1993,10 @@ class SettingsPage(QWidget):
                 background: {tm.color('primary_btn_gradient')};
                 color: #FFFFFF;
                 font-size: 13px;
-                font-weight: 700;
-                padding: 10px 26px;
+                font-weight: 600;
+                padding: 10px 22px;
                 border: 1px solid {tm.color('accent')};
-                border-radius: 8px;
+                border-radius: 10px;
             }}
             QPushButton#save_btn:hover {{
                 background: {tm.color('primary_btn_hover')};
