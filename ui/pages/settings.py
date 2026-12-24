@@ -1264,11 +1264,77 @@ class SettingsPage(QWidget):
 
         self._prod_notch, row = self._create_toggle_row(
             "Dynamic Island (Desktop Notch)",
-            "Ambient floating overlay at the top of your screen with live focus timers, task progress, and drift alerts."
+            "Ambient floating overlay at the top of your screen with music, lyrics, focus timer, tasks, and alerts."
         )
         self._prod_notch.setChecked(self._sm.get_bool("ambient_notch_enabled", True))
         self._prod_notch.toggled.connect(self._on_notch_toggled)
         layout.addWidget(row)
+
+        # ── Dynamic Notch Customization ──────────────────────────────────────
+        self._notch_glass_cb, row = self._create_toggle_row(
+            "Notch Glass Appearance",
+            "Use translucent Glass styling instead of pure OLED Black."
+        )
+        self._notch_glass_cb.setChecked(self._sm.get_bool("notch_glass_mode", True))
+        self._notch_glass_cb.toggled.connect(lambda v: self._apply_notch_pref("notch_glass_mode", v, "bool"))
+        layout.addWidget(row)
+
+        self._notch_pill_cb, row = self._create_toggle_row(
+            "Floating Pill Mode",
+            "Float the notch slightly below the top screen edge as a rounded pill."
+        )
+        self._notch_pill_cb.setChecked(self._sm.get_bool("notch_pill_style", False))
+        self._notch_pill_cb.toggled.connect(lambda v: self._apply_notch_pref("notch_pill_style", v, "bool"))
+        layout.addWidget(row)
+
+        self._notch_mascot_cb, row = self._create_toggle_row(
+            "Show Companion Mascot",
+            "Display the animated procedural companion inside the resting notch bar."
+        )
+        self._notch_mascot_cb.setChecked(self._sm.get_bool("notch_show_mascot", True))
+        self._notch_mascot_cb.toggled.connect(lambda v: self._apply_notch_pref("notch_show_mascot", v, "bool"))
+        layout.addWidget(row)
+
+        from ui.widgets.notch.mascot import COLORS as _MASCOT_COLORS, SHAPE_IDS as _MASCOT_SHAPES
+        m_row = QFrame()
+        m_row.setStyleSheet("QFrame { background: transparent; border: none; }")
+        m_lay = QHBoxLayout(m_row)
+        m_lay.setContentsMargins(0, 6, 0, 6)
+        m_lay.setSpacing(12)
+
+        s_lbl = QLabel("Mascot Shape")
+        s_lbl.setStyleSheet("font-size: 13px; font-weight: 500;")
+        self._notch_shape_combo = QComboBox()
+        for sid in _MASCOT_SHAPES:
+            self._notch_shape_combo.addItem(sid.title(), sid)
+        cur_shape = self._sm.get_str("notch_mascot_shape", "cloud")
+        s_idx = self._notch_shape_combo.findData(cur_shape)
+        if s_idx >= 0:
+            self._notch_shape_combo.setCurrentIndex(s_idx)
+        self._notch_shape_combo.currentIndexChanged.connect(
+            lambda _i: self._apply_notch_pref("notch_mascot_shape", self._notch_shape_combo.currentData(), "str")
+        )
+
+        c_lbl = QLabel("Mascot Color")
+        c_lbl.setStyleSheet("font-size: 13px; font-weight: 500;")
+        self._notch_color_combo = QComboBox()
+        for cid in _MASCOT_COLORS.keys():
+            self._notch_color_combo.addItem(cid.title(), cid)
+        cur_color = self._sm.get_str("notch_mascot_color", "cloud")
+        c_idx = self._notch_color_combo.findData(cur_color)
+        if c_idx >= 0:
+            self._notch_color_combo.setCurrentIndex(c_idx)
+        self._notch_color_combo.currentIndexChanged.connect(
+            lambda _i: self._apply_notch_pref("notch_mascot_color", self._notch_color_combo.currentData(), "str")
+        )
+
+        m_lay.addWidget(s_lbl)
+        m_lay.addWidget(self._notch_shape_combo)
+        m_lay.addSpacing(16)
+        m_lay.addWidget(c_lbl)
+        m_lay.addWidget(self._notch_color_combo)
+        m_lay.addStretch()
+        layout.addWidget(m_row)
 
         # ── Coming soon ──────────────────────────────────────────────────────
         layout.addWidget(self._create_section_title("Scheduling"))
@@ -1954,6 +2020,16 @@ class SettingsPage(QWidget):
         main_win = self.window()
         if main_win and hasattr(main_win, "set_ambient_notch_enabled"):
             main_win.set_ambient_notch_enabled(enabled)
+
+    def _apply_notch_pref(self, key: str, value, kind: str = "bool") -> None:
+        if kind == "bool":
+            self._sm.set_bool(key, bool(value))
+        else:
+            self._sm.set_str(key, str(value or "cloud"))
+        main_win = self.window()
+        notch = getattr(main_win, "_ambient_notch", None) if main_win else None
+        if notch is not None and hasattr(notch, "apply_notch_settings"):
+            notch.apply_notch_settings()
 
     def _on_export_csv(self) -> None:
         days = self._export_range_combo.currentData()

@@ -35,6 +35,13 @@ class SettingsManager:
     def set_int(self, key: str, value: int) -> None:
         self._repo.set_setting(key, str(value))
 
+    def get_str(self, key: str, default: str = "") -> str:
+        val = self._repo.get_setting(key)
+        return str(val) if val is not None else default
+
+    def set_str(self, key: str, value: str) -> None:
+        self._repo.set_setting(key, str(value))
+
     def all(self) -> dict[str, str]:
         return self._repo.get_all_settings()
 

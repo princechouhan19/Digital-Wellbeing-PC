@@ -25,6 +25,7 @@ class MediaMonitor(QThread):
     media_updated = Signal(str, str, str, str, bytes, float, float)
     # args: (status, title, artist, accent_color_hex, thumb_bytes, position_sec, duration_sec)
     lyrics_updated = Signal(str)
+    lyrics_list_updated = Signal(list)  # list[tuple[float, str]]
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -240,28 +241,85 @@ class MediaMonitor(QThread):
         return None
 
     async def fetch_lyrics(self, artist: str, title: str):
-        if not artist or not title:
+        if not title:
             return
 
+        def clean_youtube_meta(raw_artist: str, raw_title: str) -> list[tuple[str, str]]:
+            a = re.sub(r"\s*-\s*Topic$", "", raw_artist or "", flags=re.IGNORECASE).strip()
+            a = re.sub(r"\b(VEVO|Official)\b", "", a, flags=re.IGNORECASE).strip()
+            t = re.sub(r"\(.*?\)|\[.*?\]|\{.*?\}", "", raw_title or "").strip()
+            t = re.sub(r"\s*\|\s*.*$", "", t).strip()
+            t = re.sub(r"\s*(official\s*(music\s*)?video|lyric\s*video|lyrics|audio|hd|4k|mv|full\s*song)\s*$", "", t, flags=re.IGNORECASE).strip()
+            t = re.sub(r"\s+(ft\.?|feat\.?|featuring)\s+.*$", "", t, flags=re.IGNORECASE).strip()
+
+            candidates: list[tuple[str, str]] = []
+            # If YouTube title has "Artist - Track", try that split first
+            for sep in (" - ", " – ", " — "):
+                if sep in t:
+                    left, right = t.split(sep, 1)
+                    left, right = left.strip(), right.strip()
+                    if left and right:
+                        candidates.append((left, right))
+                        candidates.append((right, left))
+            if a and t:
+                candidates.append((a, t))
+            if t:
+                candidates.append(("", t))
+            return candidates
+
+        def _http_json(url: str):
+            req = urllib.request.Request(url, headers={"User-Agent": "DigitalWellbeing/4.5.0"})
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                if resp.status == 200:
+                    return json.loads(resp.read().decode("utf-8"))
+            return None
+
         def do_fetch():
-            try:
-                clean_title = re.sub(r"\(.*?\)|\[.*?\]", "", title).strip()
-                params = urllib.parse.urlencode({"artist_name": artist, "track_name": clean_title})
-                url = f"https://lrclib.net/api/get?{params}"
-                req = urllib.request.Request(url, headers={"User-Agent": "DigitalWellbeing/4.4.3"})
-                with urllib.request.urlopen(req, timeout=4) as resp:
-                    if resp.status == 200:
-                        data = json.loads(resp.read().decode("utf-8"))
-                        lrc = data.get("syncedLyrics")
-                        if lrc:
-                            return self.parse_lrc(lrc)
-            except Exception:
-                pass
+            candidates = clean_youtube_meta(artist, title)
+            # 1. Exact lookup on lrclib.net
+            for cand_a, cand_t in candidates:
+                if not cand_a or not cand_t:
+                    continue
+                try:
+                    params = urllib.parse.urlencode({"artist_name": cand_a, "track_name": cand_t})
+                    data = _http_json(f"https://lrclib.net/api/get?{params}")
+                    if isinstance(data, dict) and data.get("syncedLyrics"):
+                        parsed = self.parse_lrc(data["syncedLyrics"])
+                        if parsed:
+                            return parsed
+                except Exception:
+                    continue
+
+            # 2. Fallback search endpoint (handles YouTube channels & messy titles)
+            for cand_a, cand_t in candidates:
+                q = f"{cand_a} {cand_t}".strip()
+                if not q:
+                    continue
+                try:
+                    params = urllib.parse.urlencode({"q": q})
+                    results = _http_json(f"https://lrclib.net/api/search?{params}")
+                    if isinstance(results, list):
+                        for item in results:
+                            lrc = item.get("syncedLyrics") if isinstance(item, dict) else None
+                            if lrc:
+                                parsed = self.parse_lrc(lrc)
+                                if parsed:
+                                    return parsed
+                        # Plain lyrics fallback evenly spaced
+                        for item in results:
+                            plain = item.get("plainLyrics") if isinstance(item, dict) else None
+                            if plain:
+                                lines = [ln.strip() for ln in plain.splitlines() if ln.strip()]
+                                if lines:
+                                    return [(float(i * 4.0), ln) for i, ln in enumerate(lines[:80])]
+                except Exception:
+                    continue
             return []
 
         lyrics_result = await self.loop.run_in_executor(None, do_fetch)
         if lyrics_result:
             self.lyrics = lyrics_result
+            self.lyrics_list_updated.emit(lyrics_result)
 
     @staticmethod
     def parse_lrc(lrc_text: str) -> list[tuple[float, str]]:

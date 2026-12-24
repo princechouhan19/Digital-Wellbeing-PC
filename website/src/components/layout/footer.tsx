@@ -6,8 +6,8 @@ import { ShieldCheck, GitBranch, Code2, Bug, Sparkles, Mail } from "lucide-react
 
 export function Footer() {
   return (
-    <footer className="border-t border-slate-200 dark:border-white/[0.06] py-16 md:py-24 bg-slate-50/80 dark:bg-[#06080a] relative overflow-hidden transition-colors duration-300">
-      <div className="container mx-auto px-6 md:px-12 max-w-6xl">
+    <footer className="border-t border-border py-16 md:py-20 bg-background text-foreground relative overflow-hidden transition-colors duration-200">
+      <div className="mx-auto px-5 sm:px-8 max-w-[1360px]">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-12 items-start justify-between">
           {/* Brand Info */}
           <div className="md:col-span-6 space-y-4 text-left">

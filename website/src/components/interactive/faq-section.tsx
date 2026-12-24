@@ -2,33 +2,39 @@
 
 import { useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { Plus } from "lucide-react"
+import { Plus, Minus } from "lucide-react"
 import { siteConfig } from "@/config/site"
 
 const FAQS = [
   {
-    q: "Is Digital Wellbeing really free with no account required?",
-    a: "Yes. Download the installer, launch the app, and start tracking immediately. There is no sign-in, no subscription, and no email gate.",
+    idx: "01",
+    q: "Is Digital Wellbeing free?",
+    a: "Yes. Download it, open it, and start using it right away—no sign-up, no subscription, and no email required.",
   },
   {
-    q: "Where does my screen-time and app usage data live?",
-    a: "Everything is stored locally on your Windows PC in a standard SQLite database inside your AppData folder. Nothing is uploaded to any cloud server.",
+    idx: "02",
+    q: "Where is my data stored?",
+    a: "Everything stays privately on your Windows PC. Your screen time and focus history are never uploaded to the cloud.",
   },
   {
-    q: "Will App Locker or Focus Mode ever close Windows system apps?",
-    a: "No. Critical system processes such as explorer.exe, dwm.exe, and core Windows services are strictly protected and excluded from termination rules.",
+    idx: "03",
+    q: "Is it safe for Windows?",
+    a: "Yes. Essential Windows processes are always protected and can never be closed by Focus Mode or App Locker.",
   },
   {
-    q: "What is new in the v4.5.0 Dynamic Notch?",
-    a: "The notch was rebuilt from the ground up with spring physics, monochrome SVG icons, OLED Black & Glass themes, synced lyrics with album-art tinting, a Focus ring, Reminders, Clipboard/File shelf, and an optional procedural mascot.",
+    idx: "04",
+    q: "What can the Dynamic Notch do?",
+    a: "It gives you quick access to music controls, synced lyrics, focus timers, reminders, calendar, app usage, and battery status right at the top of your screen.",
   },
   {
-    q: "Does the notch slow down games or use CPU while idle?",
-    a: "No. The notch runs a single 60Hz animation timer that stops completely once transitions settle, keeping idle CPU usage at 0%.",
+    idx: "05",
+    q: "Will it slow down my PC or games?",
+    a: "No. It uses very little memory and pauses its animations automatically when idle.",
   },
   {
-    q: "How do updates work after I install it?",
-    a: "Digital Wellbeing checks GitHub Releases for new versions and includes a streamlined in-app updater that preserves your shortcuts, settings, and local history.",
+    idx: "06",
+    q: "How do updates work?",
+    a: "The app checks for new releases and updates in place while keeping all your settings, shortcuts, and history safe.",
   },
 ]
 
@@ -36,26 +42,21 @@ export function FaqSection() {
   const [openIdx, setOpenIdx] = useState<number | null>(0)
 
   return (
-    <section
-      id="faq"
-      className="scroll-mt-28 py-24 md:py-32 border-t border-slate-200 dark:border-white/[0.08] bg-slate-50/70 dark:bg-[#07090c]"
-    >
-      <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start text-left">
-          <div className="lg:col-span-4 space-y-4 lg:sticky lg:top-28">
-            <p className="text-xs font-medium uppercase tracking-[0.12em] text-emerald-700 dark:text-emerald-400">
-              Questions
-            </p>
-            <h2 className="text-3xl md:text-4xl font-semibold tracking-[-0.03em] text-slate-950 dark:text-foreground text-balance">
-              Straight answers before you install.
+    <section id="faq" className="scroll-mt-20 border-t border-border">
+      <div className="mx-auto max-w-[1360px] px-5 sm:px-8 py-20 md:py-28">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+          <div className="lg:col-span-4 space-y-4 lg:sticky lg:top-24">
+            <p className="swiss-index">07 / FAQ</p>
+            <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-foreground text-balance leading-[1.08]">
+              Quick answers.
             </h2>
-            <p className="text-sm text-slate-600 dark:text-foreground/70 leading-relaxed text-pretty">
-              Still wondering about privacy, permissions, or compatibility?{" "}
+            <p className="text-sm text-muted leading-relaxed text-pretty">
+              Still have a question?{" "}
               <a
                 href={siteConfig.links.contactSupport}
                 target="_blank"
                 rel="noreferrer"
-                className="text-emerald-700 dark:text-emerald-400 font-medium underline underline-offset-4 hover:opacity-80"
+                className="text-foreground font-medium underline underline-offset-4 decoration-border hover:decoration-foreground transition-colors"
               >
                 Open an issue on GitHub
               </a>
@@ -63,26 +64,31 @@ export function FaqSection() {
             </p>
           </div>
 
-          <div className="lg:col-span-8 divide-y divide-slate-200 dark:divide-white/[0.09] border-t border-b border-slate-200 dark:border-white/[0.09]">
+          <div className="lg:col-span-8 border-t border-border divide-y divide-border">
             {FAQS.map((item, idx) => {
               const isOpen = openIdx === idx
               return (
-                <div key={item.q}>
+                <div key={item.idx}>
                   <button
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpenIdx(isOpen ? null : idx)}
-                    className="w-full py-5 flex items-center justify-between gap-6 text-left cursor-pointer group"
+                    className="w-full py-5 sm:py-6 flex items-start justify-between gap-6 text-left cursor-pointer group"
                   >
-                    <span className="text-base font-medium text-slate-950 dark:text-foreground group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">
-                      {item.q}
-                    </span>
-                    <span
-                      className={`w-7 h-7 rounded-full border border-slate-300 dark:border-white/15 flex items-center justify-center flex-shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                        isOpen ? "rotate-45 border-emerald-600 dark:border-emerald-400 text-emerald-700 dark:text-emerald-400" : "text-slate-600 dark:text-foreground/65"
-                      }`}
-                    >
-                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <div className="flex items-baseline gap-4 sm:gap-6 min-w-0">
+                      <span className="font-mono text-xs text-muted tabular-nums flex-shrink-0">
+                        {item.idx}
+                      </span>
+                      <span className="text-base font-medium text-foreground group-hover:text-[var(--signal)] transition-colors">
+                        {item.q}
+                      </span>
+                    </div>
+                    <span className="mt-0.5 text-muted group-hover:text-foreground flex-shrink-0">
+                      {isOpen ? (
+                        <Minus className="w-4 h-4" aria-hidden="true" />
+                      ) : (
+                        <Plus className="w-4 h-4" aria-hidden="true" />
+                      )}
                     </span>
                   </button>
                   <AnimatePresence initial={false}>
@@ -91,10 +97,10 @@ export function FaqSection() {
                         initial={{ height: 0, opacity: 0 }}
                         animate={{ height: "auto", opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                         className="overflow-hidden"
                       >
-                        <p className="pb-6 pr-10 text-sm leading-relaxed text-slate-700 dark:text-foreground/75 text-pretty max-w-[65ch]">
+                        <p className="pb-6 pl-9 sm:pl-11 pr-6 text-sm leading-relaxed text-muted text-pretty max-w-[65ch]">
                           {item.a}
                         </p>
                       </motion.div>

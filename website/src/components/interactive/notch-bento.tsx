@@ -1,10 +1,13 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Image from "next/image"
 import { motion, AnimatePresence } from "framer-motion"
-import { Sparkles, Cpu, HardDrive, ArrowUpRight } from "lucide-react"
+import { ArrowUpRight, Pause, Play } from "lucide-react"
 import { NotchCompanionSvg, type CompanionMood } from "./notch-companion-svg"
+
+const SLIDE_MS = 3200
+const MOODS: CompanionMood[] = ["attentive", "focused", "joy", "sleepy"]
 
 type NotchShotKey =
   | "music"
@@ -17,71 +20,147 @@ type NotchShotKey =
   | "charging"
   | "closed"
 
-const NOTCH_SHOTS: { id: NotchShotKey; label: string; src: string; alt: string }[] = [
-  { id: "music", label: "Music", src: "/images/app/notch-music.png", alt: "Dynamic Notch Music player view" },
-  { id: "lyrics", label: "Lyrics", src: "/images/app/notch-lyrics.png", alt: "Dynamic Notch synced Lyrics view with album-art color wash" },
-  { id: "timer", label: "Timer", src: "/images/app/notch-timer.png", alt: "Dynamic Notch Focus Timer ring view" },
-  { id: "reminders", label: "Reminders", src: "/images/app/notch-reminders.png", alt: "Dynamic Notch Reminders list view" },
-  { id: "calendar", label: "Calendar", src: "/images/app/notch-calendar.png", alt: "Dynamic Notch Calendar month grid and agenda view" },
-  { id: "apps", label: "Apps", src: "/images/app/notch-apps.png", alt: "Dynamic Notch Screen Time app usage view" },
-  { id: "devices", label: "Devices", src: "/images/app/notch-devices.png", alt: "Dynamic Notch Devices and battery view" },
-  { id: "charging", label: "Charging", src: "/images/app/notch-charging.png", alt: "Dynamic Notch compact Charging pill" },
-  { id: "closed", label: "Closed", src: "/images/app/notch-closed.png", alt: "Dynamic Notch closed bar with procedural mascot" },
+const NOTCH_SHOTS: { id: NotchShotKey; idx: string; label: string; src: string; meta: string; alt: string }[] = [
+  { id: "music", idx: "01", label: "Music", src: "/images/app/notch-music.png", meta: "Controls, cover art & progress bar", alt: "Dynamic Notch Music player view" },
+  { id: "lyrics", idx: "02", label: "Lyrics", src: "/images/app/notch-lyrics.png", meta: "Synced lyrics matched to your song", alt: "Dynamic Notch synced Lyrics view" },
+  { id: "timer", idx: "03", label: "Timer", src: "/images/app/notch-timer.png", meta: "Quick focus & break countdown", alt: "Dynamic Notch Focus Timer view" },
+  { id: "reminders", idx: "04", label: "Reminders", src: "/images/app/notch-reminders.png", meta: "Check off tasks without leaving your app", alt: "Dynamic Notch Reminders view" },
+  { id: "calendar", idx: "05", label: "Calendar", src: "/images/app/notch-calendar.png", meta: "Your month and today's schedule", alt: "Dynamic Notch Calendar view" },
+  { id: "apps", idx: "06", label: "Apps", src: "/images/app/notch-apps.png", meta: "Top apps for today, 7 days, or 30 days", alt: "Dynamic Notch App Usage view" },
+  { id: "devices", idx: "07", label: "Devices", src: "/images/app/notch-devices.png", meta: "Battery levels at a glance", alt: "Dynamic Notch Devices view" },
+  { id: "charging", idx: "08", label: "Charging", src: "/images/app/notch-charging.png", meta: "Instant power & battery alerts", alt: "Dynamic Notch Charging pill" },
+  { id: "closed", idx: "09", label: "Closed", src: "/images/app/notch-closed.png", meta: "Quiet resting bar with time & mascot", alt: "Dynamic Notch closed bar with mascot" },
 ]
 
 export function NotchBento() {
-  const [active, setActive] = useState<NotchShotKey>("music")
+  const [active, setActive] = useState<NotchShotKey>("lyrics")
   const [mood, setMood] = useState<CompanionMood>("attentive")
+  const [playing, setPlaying] = useState(true)
+  const [pausedByHover, setPausedByHover] = useState(false)
+
+  useEffect(() => {
+    if (!playing || pausedByHover) return
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return
+    }
+    const id = window.setInterval(() => {
+      setActive((prev) => {
+        const i = NOTCH_SHOTS.findIndex((s) => s.id === prev)
+        return NOTCH_SHOTS[(i + 1) % NOTCH_SHOTS.length].id
+      })
+      setMood((prev) => MOODS[(MOODS.indexOf(prev) + 1) % MOODS.length])
+    }, SLIDE_MS)
+    return () => window.clearInterval(id)
+  }, [playing, pausedByHover, active])
 
   const current = NOTCH_SHOTS.find((s) => s.id === active) ?? NOTCH_SHOTS[0]
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-6 gap-4 text-left">
-      {/* HERO TILE (4 cols): Real v4.5.0 Dynamic Notch Screenshots */}
-      <div className="md:col-span-4 rounded-3xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0e1217] p-6 md:p-8 flex flex-col justify-between gap-5 min-h-[340px]">
-        <div className="flex flex-col gap-4">
-          <div className="space-y-1.5 max-w-lg">
-            <h3 className="text-xl md:text-2xl font-semibold tracking-[-0.02em] text-slate-950 dark:text-foreground">
-              The new Dynamic Notch.
-            </h3>
-            <p className="text-sm text-slate-600 dark:text-foreground/70 text-pretty">
-              Real captures from v4.5.0 — spring physics, monochrome SVG icons, album-art tinting, and a 60Hz loop that sleeps at idle.
-            </p>
+    <div className="border-t border-l border-border grid grid-cols-1 lg:grid-cols-12">
+      {/* Left Rail: SVG Notch Companion & Physics Spec */}
+      <div className="lg:col-span-4 border-r border-b border-border p-6 sm:p-8 flex flex-col justify-between gap-8 bg-surface">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="swiss-index">Companion</span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-emerald-700 dark:text-emerald-400">
+              Interactive
+            </span>
           </div>
-          <div
-            role="tablist"
-            aria-label="Dynamic Notch screenshot views"
-            className="flex flex-wrap items-center gap-1.5"
-          >
-            {NOTCH_SHOTS.map((s) => (
+          <h3 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
+            Your Desk Companion
+          </h3>
+          <p className="text-sm text-muted leading-relaxed text-pretty">
+            A calm little friend that lives inside your notch, reacts to your focus state, and can be customized with different shapes and colors.
+          </p>
+        </div>
+
+        {/* Dark specimen frame for SVG companion */}
+        <div className="bg-[#08090b] border border-border p-6 flex items-center justify-center min-h-[156px]">
+          <NotchCompanionSvg mood={mood} size={104} />
+        </div>
+
+        <div className="space-y-3">
+          <span className="swiss-index block">Trigger Expression</span>
+          <div className="grid grid-cols-4 border-t border-l border-border">
+            {(["attentive", "focused", "joy", "sleepy"] as const).map((m) => (
               <button
-                key={s.id}
+                key={m}
                 type="button"
-                role="tab"
-                aria-selected={active === s.id}
-                onClick={() => setActive(s.id)}
-                className={`px-3 py-1 rounded-full text-xs font-medium cursor-pointer transition-[color,background-color,border-color] duration-150 border ${
-                  active === s.id
-                    ? "bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-950 dark:border-white"
-                    : "bg-slate-50 text-slate-600 border-slate-200 hover:text-slate-950 dark:bg-white/[0.04] dark:text-foreground/70 dark:border-white/[0.08] dark:hover:text-white"
+                onClick={() => setMood(m)}
+                className={`py-2 text-[11px] font-mono uppercase tracking-[0.06em] border-r border-b border-border cursor-pointer transition-colors ${
+                  mood === m
+                    ? "bg-foreground text-background font-semibold"
+                    : "bg-transparent text-muted hover:text-foreground hover:bg-surface-hover"
                 }`}
               >
-                {s.label}
+                {m}
               </button>
             ))}
           </div>
         </div>
+      </div>
 
-        {/* Real captured notch screenshot */}
-        <div className="relative w-full rounded-2xl overflow-hidden border border-slate-200/80 dark:border-white/10 bg-[#0b1618] flex items-start justify-center min-h-[160px]">
+      {/* Right Stage: Real Captured v4.5.0 Notch Views (Auto Slideshow) */}
+      <div
+        onMouseEnter={() => setPausedByHover(true)}
+        onMouseLeave={() => setPausedByHover(false)}
+        className="lg:col-span-8 border-r border-b border-border flex flex-col bg-background"
+      >
+        {/* Horizontal underline tab strip */}
+        <div
+          role="tablist"
+          aria-label="Dynamic Notch captured views"
+          className="flex items-center overflow-x-auto border-b border-border px-2 sm:px-4"
+        >
+          {NOTCH_SHOTS.map((s) => {
+            const isActive = active === s.id
+            return (
+              <button
+                key={s.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActive(s.id)}
+                className={`relative px-3 sm:px-4 py-4 text-xs font-medium whitespace-nowrap flex items-center gap-2 cursor-pointer transition-colors flex-shrink-0 ${
+                  isActive ? "text-foreground" : "text-muted hover:text-foreground"
+                }`}
+              >
+                <span className="font-mono text-[10px] opacity-60 tabular-nums">{s.idx}</span>
+                <span>{s.label}</span>
+                {isActive && (
+                  <motion.span
+                    key={`progress-${active}-${playing && !pausedByHover ? "run" : "stop"}`}
+                    layoutId="notch-tab-underline"
+                    transition={{ type: "spring", stiffness: 380, damping: 34 }}
+                    className="absolute bottom-0 inset-x-0 h-[2px] bg-border overflow-hidden"
+                  >
+                    <motion.span
+                      className="block h-full bg-[var(--signal)] origin-left"
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: playing && !pausedByHover ? 1 : 0.35 }}
+                      transition={
+                        playing && !pausedByHover
+                          ? { duration: SLIDE_MS / 1000, ease: "linear" }
+                          : { duration: 0.2 }
+                      }
+                    />
+                  </motion.span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Captured Screenshot Frame */}
+        <div className="flex-1 bg-[#0b1618] flex items-center justify-center p-4 sm:p-8 min-h-[280px]">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={current.id}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="w-full"
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full max-w-[780px] border border-white/10 overflow-hidden shadow-2xl"
             >
               <Image
                 src={current.src}
@@ -93,69 +172,34 @@ export function NotchBento() {
             </motion.div>
           </AnimatePresence>
         </div>
-      </div>
 
-      {/* STAT TILE (2 cols): Calm big number */}
-      <div className="md:col-span-2 rounded-3xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0e1217] p-6 md:p-8 flex flex-col justify-between gap-6">
-        <div className="flex items-center justify-between text-slate-500 dark:text-foreground/55">
-          <span className="text-xs font-medium uppercase tracking-[0.08em]">Idle Footprint</span>
-          <Cpu className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-        </div>
-        <div className="space-y-1">
-          <p className="text-5xl md:text-6xl font-semibold tracking-[-0.04em] text-slate-950 dark:text-foreground tabular-nums leading-none">
-            &lt;25<span className="text-2xl font-medium text-slate-500 dark:text-foreground/50 ml-1">MB</span>
-          </p>
-          <p className="text-sm text-slate-600 dark:text-foreground/70 pt-2 text-pretty">
-            Single 60Hz loop that stops completely once animations settle.
-          </p>
-        </div>
-      </div>
-
-      {/* MASCOT TILE (2 cols): Crisp SVG Notch Companion */}
-      <div className="md:col-span-2 rounded-3xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0e1217] p-6 flex flex-col justify-between gap-4">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold text-slate-950 dark:text-foreground">SVG Notch Companion</span>
-          <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-        </div>
-        <div className="flex items-center justify-center py-1 rounded-2xl bg-slate-950 border border-white/10">
-          <NotchCompanionSvg mood={mood} size={92} />
-        </div>
-        <div className="flex flex-wrap items-center justify-center gap-1.5">
-          {(["attentive", "focused", "joy", "sleepy"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => setMood(m)}
-              className={`px-2.5 py-1 rounded-full text-xs font-medium capitalize cursor-pointer transition-[color,background-color] duration-150 ${
-                mood === m
-                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950"
-                  : "bg-slate-100 text-slate-600 dark:bg-white/[0.06] dark:text-foreground/65 hover:text-slate-950 dark:hover:text-white"
-              }`}
-            >
-              {m}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* STATEMENT TILE (4 cols): Calm contrast tile */}
-      <div className="md:col-span-4 rounded-3xl border border-slate-900 dark:border-white/[0.08] bg-slate-950 text-white p-6 md:p-8 flex flex-col sm:flex-row sm:items-end justify-between gap-6">
-        <div className="space-y-2 max-w-md">
-          <div className="inline-flex items-center gap-2 text-xs font-medium text-emerald-400">
-            <HardDrive className="w-4 h-4" aria-hidden="true" />
-            <span>Local-First Architecture</span>
+        {/* Specimen metadata footer bar */}
+        <div className="border-t border-border px-5 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-3 bg-surface">
+          <div className="flex items-center gap-3 font-mono text-xs tabular-nums">
+            <span className="text-[var(--signal)] font-semibold">{current.idx} / 09</span>
+            <span className="text-foreground font-medium">{current.label}</span>
+            <span className="text-muted hidden sm:inline">— {current.meta}</span>
           </div>
-          <h3 className="text-2xl md:text-3xl font-semibold tracking-[-0.03em] leading-[1.15] text-balance">
-            Your attention history belongs to you, not a server.
-          </h3>
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => setPlaying((p) => !p)}
+              aria-label={playing ? "Pause notch slideshow" : "Play notch slideshow"}
+              aria-pressed={!playing}
+              className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-muted hover:text-foreground border border-border px-2 py-1 cursor-pointer transition-colors"
+            >
+              {playing ? <Pause className="w-3 h-3" aria-hidden="true" /> : <Play className="w-3 h-3" aria-hidden="true" />}
+              <span>{playing ? (pausedByHover ? "Hover" : "Auto") : "Paused"}</span>
+            </button>
+            <a
+              href="/changelog"
+              className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.08em] text-muted hover:text-foreground transition-colors"
+            >
+              <span>What&apos;s New</span>
+              <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </a>
+          </div>
         </div>
-        <a
-          href="/changelog"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-white/85 hover:text-white underline underline-offset-4 decoration-white/30 hover:decoration-white flex-shrink-0 transition-colors"
-        >
-          <span>See v4.5.0 notes</span>
-          <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-        </a>
       </div>
     </div>
   )

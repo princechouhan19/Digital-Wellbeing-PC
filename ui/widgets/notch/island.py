@@ -158,9 +158,10 @@ class AmbientNotch(QWidget):
         self._hits: List[HitZone] = []
 
         # Companion mascot (100% procedural from isle's bot.rs)
-        mascot_shape = "cloud"
-        mascot_color = "cloud"
-        self._mascot = BotMascot(shape_id=mascot_shape, color_id=mascot_color)
+        self.state.show_mascot = self._sm.get_bool("notch_show_mascot", True)
+        mascot_shape = self._sm.get_str("notch_mascot_shape", "cloud") if hasattr(self._sm, "get_str") else "cloud"
+        mascot_color = self._sm.get_str("notch_mascot_color", "cloud") if hasattr(self._sm, "get_str") else "cloud"
+        self._mascot = BotMascot(shape_id=mascot_shape or "cloud", color_id=mascot_color or "cloud")
 
         # 5 coupled critically-damped GENTLE springs (width, height, radius, shoulder, gap)
         cfg = SpringConfig.gentle(self._pace)
@@ -216,8 +217,8 @@ class AmbientNotch(QWidget):
             self._media_mon = MediaMonitor(self)
             if hasattr(self._media_mon, "media_updated"):
                 self._media_mon.media_updated.connect(self._on_media_updated)
-            if hasattr(self._media_mon, "media_info_changed"):
-                self._media_mon.media_info_changed.connect(self._on_media_updated)
+            if hasattr(self._media_mon, "lyrics_list_updated"):
+                self._media_mon.lyrics_list_updated.connect(self._on_lyrics_list_updated)
             if hasattr(self._media_mon, "start"):
                 self._media_mon.start()
         except Exception as exc:
@@ -357,7 +358,7 @@ class AmbientNotch(QWidget):
         view_active = self._view.active(now)
         wash_active = self._wash_alpha.active(now)
 
-        # Equalizer animation when playing & visible
+        # Equalizer & smooth playback progress advancement when playing
         eq_active = self.state.track_playing and self._mode in ("closed", "open")
         if eq_active:
             self._eq_phase += dt * 6.5
@@ -365,6 +366,10 @@ class AmbientNotch(QWidget):
                 0.35 + 0.62 * abs(math.sin(self._eq_phase + i * 1.35))
                 for i in range(4)
             ]
+            if self.state.track_dur > 0:
+                self.state.track_pos = min(self.state.track_dur, self.state.track_pos + dt)
+            else:
+                self.state.track_pos += dt
 
         # Step mascot only when visible in closed bar or agent alert
         mascot_active = self.state.show_mascot and (
@@ -866,9 +871,57 @@ class AmbientNotch(QWidget):
         self._sync_targets()
         self.update()
 
+    def _on_lyrics_list_updated(self, lines: list) -> None:
+        self.state.lyrics_lines = [(float(ts), str(txt)) for ts, txt in (lines or [])]
+        if self.state.tab == "music" and self.state.lyrics_open:
+            self.update()
+
     def _on_media_updated(self, *args) -> None:
         if not args:
             return
+        # Handle MediaMonitor 7-tuple: (status, title, artist, accent_hex, thumb_bytes, pos_sec, dur_sec)
+        if len(args) >= 7 and isinstance(args[0], str):
+            status, title, artist, accent_hex, thumb_bytes, pos_sec, dur_sec = args[:7]
+            playing = status == "Playing"
+            idle = status == "Idle"
+            if idle:
+                self.state.track_playing = False
+                self.state.track_title = ""
+                self.state.track_artist = ""
+                self.state.track_album = ""
+                self.state.track_pos = 0.0
+                self.state.track_dur = 0.0
+                self.state.track_art = None
+                self.state.lyrics_lines = []
+                self._sync_targets()
+                return
+
+            new_track = (title != self.state.track_title) or (artist != self.state.track_artist)
+            self.state.track_title = str(title or "")
+            self.state.track_artist = str(artist or "")
+            self.state.track_playing = playing
+            self.state.track_pos = max(0.0, float(pos_sec or 0.0))
+            self.state.track_dur = max(0.0, float(dur_sec or 0.0))
+            if new_track:
+                self.state.lyrics_lines = []
+
+            if thumb_bytes and isinstance(thumb_bytes, (bytes, bytearray)):
+                pm = QPixmap()
+                if pm.loadFromData(bytes(thumb_bytes)):
+                    self.state.track_art = pm
+                    self.state.track_color = vivid_color(pm)
+            elif accent_hex and isinstance(accent_hex, str) and accent_hex.startswith("#") and accent_hex != "#000000":
+                c = QColor(accent_hex)
+                if c.isValid():
+                    self.state.track_color = c
+
+            if playing:
+                self._ensure_ticking()
+            self._sync_targets()
+            self.update()
+            return
+
+        # Fallback dict payload support
         info = args[0] if isinstance(args[0], dict) else None
         if info is None:
             return
@@ -894,6 +947,18 @@ class AmbientNotch(QWidget):
             self._ensure_ticking()
         self._sync_targets()
 
+    def apply_notch_settings(self) -> None:
+        """Reload notch look, shape, and mascot settings live from SettingsManager."""
+        self._theme = Theme(is_glass=self._sm.get_bool("notch_glass_mode", True), glass_light=0.18)
+        self._is_pill = self._sm.get_bool("notch_pill_style", False)
+        self.state.show_mascot = self._sm.get_bool("notch_show_mascot", True)
+        if hasattr(self._sm, "get_str"):
+            self._mascot.set_shape(self._sm.get_str("notch_mascot_shape", "cloud") or "cloud")
+            self._mascot.set_color(self._sm.get_str("notch_mascot_color", "cloud") or "cloud")
+        self._sync_targets()
+        self._ensure_ticking()
+        self.update()
+
     def _on_notif_received(self, *args) -> None:
         if not args:
             return
@@ -918,6 +983,11 @@ class AmbientNotch(QWidget):
 
     def _refresh_apps_usage(self) -> None:
         try:
+            from utils.icon_provider import AppIconProvider
+            icon_prov = AppIconProvider()
+        except Exception:
+            icon_prov = None
+        try:
             today = datetime.date.today()
             if self.state.apps_range == "today":
                 start = today
@@ -930,17 +1000,49 @@ class AmbientNotch(QWidget):
             total = 0.0
             for r in rows or []:
                 if isinstance(r, dict):
-                    name = r.get("display_name") or r.get("app_name") or r.get("process_name") or "App"
-                    secs = float(r.get("total_seconds") or r.get("duration") or r.get("seconds") or 0.0)
+                    proc = str(r.get("process_name") or "")
+                    secs = float(
+                        r.get("total_s")
+                        or r.get("total_seconds")
+                        or r.get("duration_s")
+                        or r.get("duration")
+                        or r.get("seconds")
+                        or 0.0
+                    )
+                    raw_name = r.get("display_name") or r.get("app_name") or ""
                 else:
-                    name = getattr(r, "display_name", None) or getattr(r, "process_name", "App")
-                    secs = float(getattr(r, "total_seconds", 0.0) or 0.0)
+                    proc = str(getattr(r, "process_name", "") or "")
+                    secs = float(getattr(r, "total_s", None) or getattr(r, "total_seconds", 0.0) or 0.0)
+                    raw_name = getattr(r, "display_name", "") or ""
+
+                # Resolve friendly display name from app_info if missing
+                if not raw_name and proc:
+                    try:
+                        info = self._repo.get_app_info(proc)
+                        raw_name = (info.display_name if info and getattr(info, "display_name", None) else "")
+                    except Exception:
+                        raw_name = ""
+                if not raw_name:
+                    raw_name = proc.removesuffix(".exe").replace("_", " ").replace("-", " ").title() or "App"
+
+                pm = None
+                if icon_prov is not None and proc:
+                    try:
+                        ico = icon_prov.get_icon(proc)
+                        if ico is not None and not ico.isNull():
+                            cand = ico.pixmap(36, 36)
+                            if not cand.isNull():
+                                pm = cand
+                    except Exception:
+                        pm = None
+
                 total += secs
-                out.append({"name": str(name), "seconds": secs})
+                out.append({"name": str(raw_name), "seconds": secs, "pixmap": pm, "process_name": proc})
             self.state.apps_usage = out
             self.state.apps_total_secs = total
         except Exception as exc:
             logger.debug("Apps usage refresh failed: %s", exc)
+        self.update()
 
     # ── Public API required by Digital Wellbeing MainWindow / TasksPage ──────
 

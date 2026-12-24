@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.5.1] — 2026-12-24
+
+### Fixed
+- **Notch YouTube Music, Cover Art, Progress & Lyrics** (`ui/dynamic_island/media_monitor.py`, `ui/widgets/notch/island.py`):
+  - Fixed `MediaMonitor`'s 7-tuple media signal unpacking so YouTube / browser track title, artist, album art thumbnail, and progress bar update reliably.
+  - Added smooth frame-based playback progress advancement while playing.
+  - Added YouTube title/artist normalization and `lrclib.net/api/search` fallback for synced (and plain-text) lyrics.
+- **Notch Apps Panel Icons & Times** (`ui/widgets/notch/island.py`, `ui/widgets/notch/pages.py`):
+  - Fixed `total_s` column key mismatch so real app usage durations display properly.
+  - Hooked `AppIconProvider` into the Notch Apps panel to render real cached Windows app icons.
+
+### Added
+- **In-App Dynamic Notch Settings** (`ui/pages/settings.py`, `settings/manager.py`):
+  - Added live settings for **Glass / OLED Black**, **Floating Pill Mode**, **Show Companion Mascot**, **Mascot Shape**, and **Mascot Color**.
+- **Website Technical Swiss Redesign & Interactive Scroll Scale** (`website/`):
+  - Redesigned the landing page in a clean Technical Swiss grid with clear, user-friendly copy.
+  - Added an interactive right-edge ruler/vernier scale scrollbar, auto-advancing Notch slideshow, and fixed SVG companion eyes & light-mode theme contrast.
+
 ## [4.5.0] — 2026-12-24
 
 ### Added

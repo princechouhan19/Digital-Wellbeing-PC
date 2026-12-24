@@ -110,25 +110,21 @@ export function NotchCompanionSvg({
         </g>
       ) : (
         <g fill="#14161D">
-          <motion.rect
+          <rect
             x="36"
-            rx="4.5"
+            y={isSleepy ? 49 : isFocused ? 46 : 42.5}
             width="8.5"
-            animate={{
-              y: isSleepy ? 49 : isFocused ? 46 : 42.5,
-              height: isSleepy ? 4.5 : isFocused ? 10 : 15,
-            }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            height={isSleepy ? 4.5 : isFocused ? 10 : 15}
+            rx="4.25"
+            style={{ transition: "y 220ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms cubic-bezier(0.22, 1, 0.36, 1)" }}
           />
-          <motion.rect
+          <rect
             x="55.5"
-            rx="4.5"
+            y={isSleepy ? 49 : isFocused ? 46 : 42.5}
             width="8.5"
-            animate={{
-              y: isSleepy ? 49 : isFocused ? 46 : 42.5,
-              height: isSleepy ? 4.5 : isFocused ? 10 : 15,
-            }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            height={isSleepy ? 4.5 : isFocused ? 10 : 15}
+            rx="4.25"
+            style={{ transition: "y 220ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms cubic-bezier(0.22, 1, 0.36, 1)" }}
           />
         </g>
       )}

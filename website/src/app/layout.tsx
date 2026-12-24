@@ -4,6 +4,7 @@ import "./globals.css"
 import { siteConfig } from "@/config/site"
 import { Navbar } from "@/components/layout/navbar"
 import { Footer } from "@/components/layout/footer"
+import { SwissScrollbar } from "@/components/layout/swiss-scrollbar"
 import { Analytics } from "@vercel/analytics/react"
 import { SpeedInsights } from "@vercel/speed-insights/next"
 
@@ -125,6 +126,7 @@ export default function RootLayout({
       </head>
       <body suppressHydrationWarning className={`${inter.variable} min-h-screen bg-background font-sans antialiased text-foreground selection:bg-dw-emerald/25 selection:text-emerald-950 dark:selection:text-emerald-100`}>
         <Navbar />
+        <SwissScrollbar />
         {children}
         <Footer />
         <Analytics />

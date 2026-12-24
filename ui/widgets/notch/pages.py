@@ -1279,11 +1279,18 @@ def paint_apps(
         name = str(app.get("name", "App"))
         secs = float(app.get("seconds", 0.0))
         painter.save()
-        # Small color dot / placeholder icon
-        ico_r = QRectF(rr.left(), rr.center().y() - 7.0, 14.0, 14.0)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(white_alpha(0.18))
-        painter.drawRoundedRect(ico_r, 4.0, 4.0)
+        # Real app icon pixmap with rounded initial fallback
+        ico_r = QRectF(rr.left(), rr.center().y() - 8.5, 17.0, 17.0)
+        pm = app.get("pixmap")
+        if isinstance(pm, QPixmap) and not pm.isNull():
+            _round_pixmap(painter, pm, ico_r, 4.0)
+        else:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(white_alpha(0.18))
+            painter.drawRoundedRect(ico_r, 4.0, 4.0)
+            painter.setFont(qfont(9.5, 700))
+            painter.setPen(white_alpha(0.9))
+            painter.drawText(ico_r, Qt.AlignmentFlag.AlignCenter, (name[:1] or "A").upper())
         painter.setFont(qfont(12.5, 400))
         painter.setPen(white_alpha(0.92))
         painter.drawText(QRectF(rr.left() + 24.0, rr.top(), 200.0, 22.0), Qt.AlignmentFlag.AlignVCenter, _elide(painter, name, 200.0))
