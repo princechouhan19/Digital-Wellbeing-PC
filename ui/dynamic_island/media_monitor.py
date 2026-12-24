@@ -149,7 +149,11 @@ class MediaMonitor(QThread):
             await asyncio.sleep(0.10)
 
     def _pick_best_session(self):
-        """Prefer any actively Playing session (status=4) across all browsers/apps."""
+        """Prefer Windows' current session, then the freshest active session.
+
+        Enumerated GSMTC sessions have no guaranteed ordering. Choosing the first
+        Playing entry can keep a stale browser tab selected after a track switch.
+        """
         if not self.manager:
             return None
         try:
@@ -157,28 +161,47 @@ class MediaMonitor(QThread):
         except Exception:
             sessions = []
 
-        best_playing = None
-        best_paused = None
+        ranked = []
         for s in sessions:
             try:
                 info = s.get_playback_info()
                 st = int(info.playback_status) if info else -1
             except Exception:
                 continue
-            if st == 4 and best_playing is None:
-                best_playing = s
-            elif st == 5 and best_paused is None:
-                best_paused = s
+            if st not in (4, 5):
+                continue
+            try:
+                timeline = s.get_timeline_properties()
+                updated = timeline.last_updated_time
+                if updated is not None:
+                    if updated.tzinfo is None:
+                        updated = updated.replace(tzinfo=datetime.timezone.utc)
+                    stamp = updated.timestamp()
+                else:
+                    stamp = 0.0
+            except Exception:
+                stamp = 0.0
+            ranked.append((st, stamp, s))
 
-        if best_playing is not None:
-            return best_playing
+        # GSMTC's current session is Windows' best signal for the foreground
+        # media source. Respect its stopped state too, so closed/navigated tabs
+        # cannot be resurrected from a leftover enumerated session.
         try:
             cur = self.manager.get_current_session()
             if cur is not None:
-                return cur
+                cur_status = int(cur.get_playback_info().playback_status)
+                if cur_status in (4, 5):
+                    return cur
+                return None
         except Exception:
             pass
-        return best_paused
+
+        playing = [entry for entry in ranked if entry[0] == 4]
+        if playing:
+            return max(playing, key=lambda entry: entry[1])[2]
+        if ranked:
+            return max(ranked, key=lambda entry: entry[1])[2]
+        return None
 
     def subscribe_to_current_session(self):
         try:

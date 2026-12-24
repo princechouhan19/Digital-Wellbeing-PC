@@ -28,6 +28,21 @@ from utils.csv_exporter import CSVExporter
 from ui.theme import ThemeManager
 
 
+class _WeatherLookupWorker(QThread):
+    result_ready = Signal(object)
+
+    def __init__(self, callback, parent=None) -> None:
+        super().__init__(parent)
+        self._callback = callback
+
+    def run(self) -> None:
+        try:
+            result = self._callback()
+        except Exception as exc:
+            result = exc
+        self.result_ready.emit(result)
+
+
 class _FlowLayout(QLayout):
     """Wrapping layout that arranges pill/tablet widgets across rows."""
 
@@ -398,6 +413,7 @@ class SettingsPage(QWidget):
         self._protection_manager = protection_manager
         
         self._pending_changes = False
+        self._weather_lookup_workers: list[_WeatherLookupWorker] = []
         self._theme_btns: dict[str, QPushButton] = {}
         self._selected_theme = self._sm.theme
 
@@ -1394,6 +1410,14 @@ class SettingsPage(QWidget):
         w_combos.addWidget(self._w_state_combo, 1)
         w_combos.addWidget(self._w_city_combo, 1)
         w_lay.addLayout(w_combos)
+        w_source = QLabel(
+            'Place lists: <a href="https://github.com/MartinsOnuoha/countriesNowAPI">CountriesNow</a> '
+            '· Coordinates: <a href="https://open-meteo.com/en/docs/geocoding-api">GeoNames via Open-Meteo</a> '
+            '· Forecast: <a href="https://open-meteo.com/">Open-Meteo</a>'
+        )
+        w_source.setOpenExternalLinks(True)
+        w_source.setStyleSheet("font-size: 11px; color: #8A8A8A;")
+        w_lay.addWidget(w_source)
         layout.addWidget(w_row)
 
         QTimer.singleShot(250, self._load_weather_countries)
@@ -2094,14 +2118,15 @@ class SettingsPage(QWidget):
             notch.apply_notch_settings()
 
     def _load_weather_countries(self) -> None:
-        import threading
         from ui.dynamic_island.weather_monitor import fetch_world_countries
+        self._run_weather_lookup(fetch_world_countries, self._populate_w_countries)
 
-        def worker():
-            countries = fetch_world_countries()
-            QTimer.singleShot(0, lambda: self._populate_w_countries(countries))
-
-        threading.Thread(target=worker, daemon=True).start()
+    def _run_weather_lookup(self, callback, on_result) -> None:
+        worker = _WeatherLookupWorker(callback, self)
+        self._weather_lookup_workers.append(worker)
+        worker.result_ready.connect(on_result)
+        worker.finished.connect(lambda w=worker: self._weather_lookup_workers.remove(w) if w in self._weather_lookup_workers else None)
+        worker.start()
 
     def _populate_w_countries(self, countries: list[str]) -> None:
         if not hasattr(self, "_w_country_combo"):
@@ -2122,7 +2147,6 @@ class SettingsPage(QWidget):
         self._w_country_combo.blockSignals(False)
 
     def _on_w_country_changed(self, _idx: int) -> None:
-        import threading
         from ui.dynamic_island.weather_monitor import fetch_country_states
         country = str(self._w_country_combo.currentData() or "")
         self._w_state_combo.blockSignals(True)
@@ -2137,11 +2161,7 @@ class SettingsPage(QWidget):
             return
         self._sm.set_str("weather_country", country)
 
-        def worker():
-            states = fetch_country_states(country)
-            QTimer.singleShot(0, lambda: self._populate_w_states(states))
-
-        threading.Thread(target=worker, daemon=True).start()
+        self._run_weather_lookup(lambda: fetch_country_states(country), self._populate_w_states)
 
     def _populate_w_states(self, states: list[str]) -> None:
         if not hasattr(self, "_w_state_combo"):
@@ -2162,7 +2182,6 @@ class SettingsPage(QWidget):
         self._w_state_combo.blockSignals(False)
 
     def _on_w_state_changed(self, _idx: int) -> None:
-        import threading
         from ui.dynamic_island.weather_monitor import fetch_state_cities
         country = str(self._w_country_combo.currentData() or "")
         state = str(self._w_state_combo.currentData() or "")
@@ -2174,11 +2193,7 @@ class SettingsPage(QWidget):
             return
         self._sm.set_str("weather_state", state)
 
-        def worker():
-            cities = fetch_state_cities(country, state)
-            QTimer.singleShot(0, lambda: self._populate_w_cities(cities))
-
-        threading.Thread(target=worker, daemon=True).start()
+        self._run_weather_lookup(lambda: fetch_state_cities(country, state), self._populate_w_cities)
 
     def _populate_w_cities(self, cities: list[str]) -> None:
         if not hasattr(self, "_w_city_combo"):
@@ -2196,29 +2211,43 @@ class SettingsPage(QWidget):
         self._w_city_combo.blockSignals(False)
 
     def _on_w_city_changed(self, _idx: int) -> None:
-        import threading
+        from ui.dynamic_island.weather_monitor import WeatherMonitor
         city = str(self._w_city_combo.currentData() or "")
         state = str(self._w_state_combo.currentData() or "")
+        country = str(self._w_country_combo.currentData() or "")
         if not city:
             return
         self._sm.set_str("weather_city_only", city)
         main_win = self.window()
         notch = getattr(main_win, "_ambient_notch", None) if main_win else None
+        if notch is None or getattr(notch, "_weather_mon", None) is None:
+            return
 
-        def worker():
-            if notch is not None and hasattr(notch, "_weather_mon") and notch._weather_mon is not None:
-                ok, resolved_city, lat, lon = notch._weather_mon.set_location(city)
-                if ok:
-                    display = f"{city}, {state}" if state else resolved_city
-                    self._sm.set_str("weather_city", display)
-                    self._sm.set_str("weather_lat", str(lat))
-                    self._sm.set_str("weather_lon", str(lon))
-                    notch._weather_mon.set_coords(display, lat, lon)
-                    data = notch._weather_mon.fetch_now()
-                    if data:
-                        notch._weather_mon.weather_updated.emit(data)
+        def lookup():
+            ok, display, lat, lon = WeatherMonitor.resolve_location(city, state, country)
+            if not ok:
+                return (False, display, 0.0, 0.0, None)
+            probe = WeatherMonitor(city=display, lat=lat, lon=lon)
+            return (True, display, lat, lon, probe.fetch_now())
 
-        threading.Thread(target=worker, daemon=True).start()
+        self._run_weather_lookup(lookup, lambda result: self._apply_weather_city(notch, result))
+
+    def _apply_weather_city(self, notch, result) -> None:
+        if isinstance(result, Exception):
+            logger.warning("Weather location lookup failed: %s", result)
+            return
+        ok, display, lat, lon, data = result
+        if not ok:
+            logger.info("Weather city was not resolved: %s", display)
+            return
+        self._sm.set_str("weather_city", display)
+        self._sm.set_str("weather_lat", str(lat))
+        self._sm.set_str("weather_lon", str(lon))
+        monitor = getattr(notch, "_weather_mon", None)
+        if monitor is not None:
+            monitor.set_coords(display, lat, lon)
+            if data:
+                monitor.weather_updated.emit(data)
 
     def _on_export_csv(self) -> None:
         days = self._export_range_combo.currentData()

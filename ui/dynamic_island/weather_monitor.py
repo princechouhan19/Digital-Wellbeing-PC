@@ -167,28 +167,43 @@ class WeatherMonitor(QThread):
                 continue
         return False, "Could not detect location", 0.0, 0.0
 
-    def set_location(self, city: str) -> tuple[bool, str, float, float]:
+    @staticmethod
+    def resolve_location(city: str, state: str = "", country: str = "") -> tuple[bool, str, float, float]:
+        """Resolve an exact picker selection to coordinates via Open-Meteo/GeoNames."""
         try:
             raw = city.strip()
-            lookup = _STATE_TO_CAPITAL.get(raw.lower(), raw)
-            q = urllib.parse.quote(lookup)
-            geo_url = f"https://geocoding-api.open-meteo.com/v1/search?name={q}&count=5&language=en&format=json"
+            lookup_city = _STATE_TO_CAPITAL.get(raw.lower(), raw) if not state else raw
+            # Open-Meteo accepts a city plus its country or admin1 in the name
+            # search. We filter the returned records by both fields below.
+            query = f"{lookup_city}, {state or country}" if (state or country) else lookup_city
+            q = urllib.parse.quote(query)
+            geo_url = f"https://geocoding-api.open-meteo.com/v1/search?name={q}&count=100&language=en&format=json"
             req = urllib.request.Request(geo_url, headers={"User-Agent": "DigitalWellbeing/4.5.2"})
             with urllib.request.urlopen(req, timeout=6) as resp:
                 res = json.loads(resp.read().decode("utf-8"))
             if res.get("results"):
-                # Prefer Indian match if searching a state/capital
                 results = res["results"]
-                result = next((r for r in results if r.get("country_code") == "IN"), results[0])
-                country = result.get("admin1") or result.get("country", "")
-                self.city = f"{result['name']}, {country}".strip(", ")
-                self.lat = float(result["latitude"])
-                self.lon = float(result["longitude"])
-                self.refresh()
-                return True, self.city, self.lat, self.lon
+                norm = lambda value: " ".join(str(value or "").casefold().split())
+                if country:
+                    results = [r for r in results if norm(r.get("country")) == norm(country)]
+                if state:
+                    results = [r for r in results if norm(r.get("admin1")) == norm(state)]
+                result = next((r for r in results if norm(r.get("name")) == norm(city)), None)
+                if result is None and results:
+                    result = results[0]
+                if result:
+                    admin = result.get("admin1") or result.get("country", "")
+                    display = f"{result['name']}, {admin}".strip(", ")
+                    return True, display, float(result["latitude"]), float(result["longitude"])
             return False, f"City not found for '{raw}'. Try a city like Jaipur or Jodhpur.", 0.0, 0.0
-        except Exception as e:
-            return False, str(e), 0.0, 0.0
+        except Exception as exc:
+            return False, str(exc), 0.0, 0.0
+
+    def set_location(self, city: str, state: str = "", country: str = "") -> tuple[bool, str, float, float]:
+        ok, display, lat, lon = self.resolve_location(city, state, country)
+        if ok:
+            self.set_coords(display, lat, lon)
+        return ok, display, lat, lon
 
     def set_coords(self, city: str, lat: float, lon: float) -> None:
         self.city = city

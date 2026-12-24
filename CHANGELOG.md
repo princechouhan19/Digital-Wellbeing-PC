@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.5.5] — 2026-12-24
+
+### Fixed
+- **Freshest Media Session Selection** (`ui/dynamic_island/media_monitor.py`):
+  - Prefers Windows' current media session and selects the freshest timeline when choosing among multiple active sessions so stale YouTube tabs don't win.
+- **Thread-Safe Weather Picker** (`ui/dynamic_island/weather_monitor.py`, `ui/pages/settings.py`):
+  - Moved country, state, city, and coordinate lookups onto Qt workers and scoped city geocoding with selected state and country (with source links under the picker).
+
 ## [4.5.4] — 2026-12-24
 
 ### Fixed
