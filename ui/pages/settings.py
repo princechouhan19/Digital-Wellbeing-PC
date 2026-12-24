@@ -11,12 +11,12 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import Qt, Signal, QSize, QTimer
+from PySide6.QtCore import Qt, Signal, QSize, QTimer, QRect, QPoint
 from PySide6.QtWidgets import (
     QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMessageBox,
     QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
     QListWidget, QListWidgetItem, QStackedWidget, QSizePolicy, QLineEdit,
-    QProgressBar, QCheckBox, QInputDialog
+    QProgressBar, QCheckBox, QInputDialog, QLayout
 )
 
 from core.logger import logger
@@ -26,6 +26,362 @@ from settings.manager import SettingsManager
 from utils.autostart import disable_autostart, enable_autostart, is_autostart_enabled
 from utils.csv_exporter import CSVExporter
 from ui.theme import ThemeManager
+
+
+class _FlowLayout(QLayout):
+    """Wrapping layout that arranges pill/tablet widgets across rows."""
+
+    def __init__(self, parent=None, margin: int = 0, h_spacing: int = 8, v_spacing: int = 8) -> None:
+        super().__init__(parent)
+        self._items = []
+        self._h_spacing = h_spacing
+        self._v_spacing = v_spacing
+        self.setContentsMargins(margin, margin, margin, margin)
+
+    def __del__(self) -> None:
+        item = self.takeAt(0)
+        while item is not None:
+            item = self.takeAt(0)
+
+    def addItem(self, item) -> None:
+        self._items.append(item)
+
+    def count(self) -> int:
+        return len(self._items)
+
+    def itemAt(self, index: int):
+        if 0 <= index < len(self._items):
+            return self._items[index]
+        return None
+
+    def takeAt(self, index: int):
+        if 0 <= index < len(self._items):
+            return self._items.pop(index)
+        return None
+
+    def expandingDirections(self):
+        return Qt.Orientation(0)
+
+    def hasHeightForWidth(self) -> bool:
+        return True
+
+    def heightForWidth(self, width: int) -> int:
+        return self._do_layout(QRect(0, 0, width, 0), test_only=True)
+
+    def setGeometry(self, rect: QRect) -> None:
+        super().setGeometry(rect)
+        self._do_layout(rect, test_only=False)
+
+    def sizeHint(self) -> QSize:
+        return self.minimumSize()
+
+    def minimumSize(self) -> QSize:
+        size = QSize()
+        for item in self._items:
+            size = size.expandedTo(item.minimumSize())
+        m = self.contentsMargins()
+        size += QSize(m.left() + m.right(), m.top() + m.bottom())
+        return size
+
+    def _do_layout(self, rect: QRect, test_only: bool) -> int:
+        m = self.contentsMargins()
+        effective = rect.adjusted(m.left(), m.top(), -m.right(), -m.bottom())
+        x = effective.x()
+        y = effective.y()
+        line_height = 0
+
+        for item in self._items:
+            sz = item.sizeHint()
+            next_x = x + sz.width() + self._h_spacing
+            if next_x - self._h_spacing > effective.right() and line_height > 0:
+                x = effective.x()
+                y = y + line_height + self._v_spacing
+                next_x = x + sz.width() + self._h_spacing
+                line_height = 0
+
+            if not test_only:
+                item.setGeometry(QRect(QPoint(x, y), sz))
+
+            x = next_x
+            line_height = max(line_height, sz.height())
+
+        return y + line_height - rect.y() + m.bottom()
+
+
+class _BlockedChipWidget(QFrame):
+    """Pill/tablet displaying one blocked site or topic with a right-side × remove button."""
+
+    removed = Signal(str)
+
+    def __init__(self, text: str, is_topic: bool = False, parent=None) -> None:
+        super().__init__(parent)
+        self.text = text
+        self._is_topic = is_topic
+        self.setObjectName("blocked_chip")
+        self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+
+        row = QHBoxLayout(self)
+        row.setContentsMargins(11, 5, 6, 5)
+        row.setSpacing(6)
+
+        self._label = QLabel(text)
+        self._label.setObjectName("blocked_chip_label")
+        self._label.setToolTip(text)
+        row.addWidget(self._label)
+
+        self._remove_btn = QPushButton("×")
+        self._remove_btn.setObjectName("blocked_chip_remove")
+        self._remove_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._remove_btn.setFixedSize(20, 20)
+        self._remove_btn.setToolTip(f"Remove {text}")
+        self._remove_btn.clicked.connect(lambda: self.removed.emit(self.text))
+        row.addWidget(self._remove_btn)
+
+        self.apply_theme(ThemeManager.instance())
+
+    def apply_theme(self, tm: ThemeManager) -> None:
+        if self._is_topic:
+            bg = tm.color("indigo_bg")
+            border = tm.color("indigo_border")
+            text_color = tm.color("text_main")
+            rm_color = tm.color("text_sub")
+        else:
+            bg = tm.color("accent_tint_bg")
+            border = tm.color("accent_tint_border")
+            text_color = tm.color("text_main")
+            rm_color = tm.color("text_sub")
+
+        self.setStyleSheet(f"""
+            QFrame#blocked_chip {{
+                background-color: {bg};
+                border: 1px solid {border};
+                border-radius: 14px;
+            }}
+            QLabel#blocked_chip_label {{
+                background: transparent;
+                border: none;
+                color: {text_color};
+                font-size: 12px;
+                font-weight: 600;
+            }}
+            QPushButton#blocked_chip_remove {{
+                background: transparent;
+                border: none;
+                border-radius: 10px;
+                color: {rm_color};
+                font-size: 15px;
+                font-weight: 700;
+                padding: 0px 0px 2px 0px;
+            }}
+            QPushButton#blocked_chip_remove:hover {{
+                background-color: {tm.color('danger_bg')};
+                color: {tm.color('danger_text')};
+            }}
+        """)
+
+
+class _ChipListCard(QFrame):
+    """Settings card with inline add bar, count badge, clear-all, and wrapping pill cloud."""
+
+    add_requested = Signal(str)
+    remove_requested = Signal(str)
+    clear_requested = Signal()
+
+    def __init__(
+        self,
+        title: str,
+        description: str,
+        placeholder: str,
+        add_label: str,
+        empty_text: str,
+        is_topic: bool = False,
+        parent=None,
+    ) -> None:
+        super().__init__(parent)
+        self.setObjectName("settings_card")
+        self._empty_text = empty_text
+        self._is_topic = is_topic
+        self._chips: list[_BlockedChipWidget] = []
+        self._status_timer = QTimer(self)
+        self._status_timer.setSingleShot(True)
+        self._status_timer.timeout.connect(self._clear_status)
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(18, 14, 18, 14)
+        root.setSpacing(10)
+
+        # Header: title + count badge + Clear all
+        header = QHBoxLayout()
+        header.setSpacing(8)
+        self._title_lbl = QLabel(title)
+        self._title_lbl.setObjectName("setting_label")
+        header.addWidget(self._title_lbl)
+
+        self._count_badge = QLabel("0")
+        self._count_badge.setObjectName("chip_count_badge")
+        self._count_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._count_badge.setMinimumWidth(24)
+        header.addWidget(self._count_badge)
+
+        header.addStretch()
+
+        self._clear_btn = QPushButton("Clear all")
+        self._clear_btn.setObjectName("secondary_action_btn")
+        self._clear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._clear_btn.clicked.connect(self.clear_requested.emit)
+        self._clear_btn.setVisible(False)
+        header.addWidget(self._clear_btn)
+        root.addLayout(header)
+
+        # Description
+        self._desc_lbl = QLabel(description)
+        self._desc_lbl.setObjectName("setting_desc")
+        self._desc_lbl.setWordWrap(True)
+        root.addWidget(self._desc_lbl)
+
+        # Inline add row
+        input_row = QHBoxLayout()
+        input_row.setSpacing(8)
+        self._input = QLineEdit()
+        self._input.setObjectName("settings_line_edit")
+        self._input.setPlaceholderText(placeholder)
+        self._input.returnPressed.connect(self._emit_add)
+        input_row.addWidget(self._input, 1)
+
+        self._add_btn = QPushButton(add_label)
+        self._add_btn.setObjectName("secondary_action_btn")
+        self._add_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._add_btn.clicked.connect(self._emit_add)
+        input_row.addWidget(self._add_btn)
+        root.addLayout(input_row)
+
+        # Inline feedback label (hidden when idle)
+        self._status_lbl = QLabel("")
+        self._status_lbl.setObjectName("chip_status_label")
+        self._status_lbl.setWordWrap(True)
+        self._status_lbl.setVisible(False)
+        root.addWidget(self._status_lbl)
+
+        # Wrapping pill container (expands to show ALL items)
+        self._container = QFrame()
+        self._container.setObjectName("chip_cloud_container")
+        self._container.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        container_layout = QVBoxLayout(self._container)
+        container_layout.setContentsMargins(10, 10, 10, 10)
+        container_layout.setSpacing(0)
+
+        self._empty_lbl = QLabel(empty_text)
+        self._empty_lbl.setObjectName("chip_empty_label")
+        self._empty_lbl.setWordWrap(True)
+        self._empty_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        container_layout.addWidget(self._empty_lbl)
+
+        self._flow_host = QWidget()
+        self._flow_host.setObjectName("chip_flow_host")
+        self._flow_host.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self._flow = _FlowLayout(self._flow_host, margin=0, h_spacing=8, v_spacing=8)
+        container_layout.addWidget(self._flow_host)
+
+        root.addWidget(self._container)
+
+        self.apply_theme(ThemeManager.instance())
+
+    def _emit_add(self) -> None:
+        raw = self._input.text().strip()
+        if not raw:
+            self.show_status("Enter a value first.", kind="warning")
+            return
+        self.add_requested.emit(raw)
+
+    def clear_input(self) -> None:
+        self._input.clear()
+
+    def set_items(self, items: list[str]) -> None:
+        # Remove existing chip widgets
+        while self._flow.count() > 0:
+            layout_item = self._flow.takeAt(0)
+            widget = layout_item.widget() if layout_item else None
+            if widget is not None:
+                widget.setParent(None)
+                widget.deleteLater()
+        self._chips.clear()
+
+        tm = ThemeManager.instance()
+        for value in items:
+            chip = _BlockedChipWidget(value, is_topic=self._is_topic, parent=self._flow_host)
+            chip.removed.connect(self.remove_requested.emit)
+            chip.apply_theme(tm)
+            self._flow.addWidget(chip)
+            self._chips.append(chip)
+
+        count = len(items)
+        self._count_badge.setText(str(count))
+        self._clear_btn.setVisible(count > 0)
+        self._empty_lbl.setVisible(count == 0)
+        self._flow_host.setVisible(count > 0)
+        self._flow.invalidate()
+        self._flow_host.updateGeometry()
+        self._container.updateGeometry()
+        self.updateGeometry()
+
+    def item_texts(self) -> list[str]:
+        return [chip.text for chip in self._chips]
+
+    def show_status(self, message: str, kind: str = "info") -> None:
+        tm = ThemeManager.instance()
+        if kind == "error":
+            color = tm.color("danger_text")
+        elif kind == "warning":
+            color = tm.color("warning_text")
+        elif kind == "success":
+            color = tm.color("success_text")
+        else:
+            color = tm.color("accent")
+        self._status_lbl.setStyleSheet(
+            f"color: {color}; font-size: 12px; font-weight: 500; background: transparent; border: none;"
+        )
+        self._status_lbl.setText(message)
+        self._status_lbl.setVisible(True)
+        self._status_timer.start(3500)
+
+    def _clear_status(self) -> None:
+        self._status_lbl.setVisible(False)
+        self._status_lbl.setText("")
+
+    def apply_theme(self, tm: ThemeManager) -> None:
+        badge_bg = tm.color("indigo_bg") if self._is_topic else tm.color("accent_tint_bg")
+        badge_text = tm.color("indigo_text") if self._is_topic else tm.color("accent")
+        self._count_badge.setStyleSheet(f"""
+            QLabel#chip_count_badge {{
+                background-color: {badge_bg};
+                color: {badge_text};
+                border-radius: 10px;
+                padding: 2px 8px;
+                font-size: 11px;
+                font-weight: 700;
+                border: none;
+            }}
+        """)
+        self._container.setStyleSheet(f"""
+            QFrame#chip_cloud_container {{
+                background-color: {tm.color('surface_secondary')};
+                border: 1px solid {tm.color('border')};
+                border-radius: 10px;
+            }}
+            QWidget#chip_flow_host {{
+                background: transparent;
+                border: none;
+            }}
+            QLabel#chip_empty_label {{
+                color: {tm.color('text_muted')};
+                font-size: 12px;
+                padding: 12px 8px;
+                background: transparent;
+                border: none;
+            }}
+        """)
+        for chip in self._chips:
+            chip.apply_theme(tm)
 
 
 class SettingsPage(QWidget):
@@ -716,107 +1072,133 @@ class SettingsPage(QWidget):
         # ── Custom blocked sites ─────────────────────────────────────────────
         layout.addWidget(self._create_section_title("Custom blocked sites"))
 
-        custom = QFrame()
-        custom.setObjectName("settings_card")
-        cl = QVBoxLayout(custom)
-        cl.setContentsMargins(18, 14, 18, 14)
-        cl.setSpacing(10)
-
-        header = QHBoxLayout()
-        cust_title = QLabel("Custom blocked sites")
-        cust_title.setObjectName("setting_label")
-        header.addWidget(cust_title)
-        header.addStretch()
-        add = QPushButton("Add site or path")
-        add.setObjectName("secondary_action_btn")
-        add.clicked.connect(self._add_custom_guard_rule)
-        header.addWidget(add)
-        cl.addLayout(header)
-
-        self._pc_custom_list = QListWidget()
-        self._pc_custom_list.setMaximumHeight(150)
-        for value in guard.custom_items:
-            self._pc_custom_list.addItem(value)
-        cl.addWidget(self._pc_custom_list)
-
-        remove = QPushButton("Remove selected")
-        remove.setObjectName("secondary_action_btn")
-        remove.clicked.connect(self._remove_custom_guard_rule)
-        cl.addWidget(remove, 0, Qt.AlignmentFlag.AlignRight)
-
-        layout.addWidget(custom)
+        self._pc_custom_card = _ChipListCard(
+            title="Custom blocked sites",
+            description="Block specific domains or sub-paths across browsers. Tip: separate multiple entries with commas.",
+            placeholder="e.g. example.com, youtube.com/shorts",
+            add_label="Add site",
+            empty_text="No custom sites blocked yet. Add a domain or path above.",
+            is_topic=False,
+        )
+        self._pc_custom_card.add_requested.connect(lambda raw: self._add_guard_entries(raw, source="sites"))
+        self._pc_custom_card.remove_requested.connect(lambda val: self._remove_guard_entry(val, source="sites"))
+        self._pc_custom_card.clear_requested.connect(lambda: self._clear_guard_entries(kind="sites"))
+        layout.addWidget(self._pc_custom_card)
 
         # ── Blocked topics & keywords ────────────────────────────────────────
         layout.addWidget(self._create_section_title("Blocked topics & keywords"))
 
-        topics = QFrame()
-        topics.setObjectName("settings_card")
-        tl = QVBoxLayout(topics)
-        tl.setContentsMargins(18, 14, 18, 14)
-        tl.setSpacing(10)
+        self._pc_topic_card = _ChipListCard(
+            title="Blocked topics & keywords",
+            description="Hide matching YouTube videos, Shorts, and content. Tip: separate multiple keywords with commas.",
+            placeholder="e.g. free fire, s8ul, bgmi",
+            add_label="Add keyword",
+            empty_text="No topics or keywords blocked yet. Add one above.",
+            is_topic=True,
+        )
+        self._pc_topic_card.add_requested.connect(lambda raw: self._add_guard_entries(raw, source="topics"))
+        self._pc_topic_card.remove_requested.connect(lambda val: self._remove_guard_entry(val, source="topics"))
+        self._pc_topic_card.clear_requested.connect(lambda: self._clear_guard_entries(kind="topics"))
+        layout.addWidget(self._pc_topic_card)
 
-        t_header = QHBoxLayout()
-        t_title = QLabel("Blocked topics & keywords (YouTube & content)")
-        t_title.setObjectName("setting_label")
-        t_header.addWidget(t_title)
-        t_header.addStretch()
-        t_add = QPushButton("Add topic or keyword")
-        t_add.setObjectName("secondary_action_btn")
-        t_add.clicked.connect(self._add_topic_guard_rule)
-        t_header.addWidget(t_add)
-        tl.addLayout(t_header)
-
-        self._pc_topic_list = QListWidget()
-        self._pc_topic_list.setMaximumHeight(150)
-        for value in guard.custom_items:
-            if "." not in value and "/" not in value:
-                self._pc_topic_list.addItem(value)
-        tl.addWidget(self._pc_topic_list)
-
-        t_remove = QPushButton("Remove selected")
-        t_remove.setObjectName("secondary_action_btn")
-        t_remove.clicked.connect(self._remove_topic_guard_rule)
-        tl.addWidget(t_remove, 0, Qt.AlignmentFlag.AlignRight)
-
-        layout.addWidget(topics)
+        self._refresh_guard_chip_lists()
         layout.addStretch()
         return page
 
-    def _add_custom_guard_rule(self) -> None:
-        from protection.content_guard import ContentGuard
-        value, ok = QInputDialog.getText(self, "Add blocked site", "Domain or path (for example, example.com or youtube.com/shorts):")
-        if ok and value.strip() and ContentGuard.instance().add_custom(value.strip()):
-            self._pc_custom_list.addItem(value.strip())
+    @staticmethod
+    def _is_topic_rule(value: str) -> bool:
+        return "." not in value and "/" not in value
 
-    def _remove_custom_guard_rule(self) -> None:
+    def _refresh_guard_chip_lists(self) -> None:
         from protection.content_guard import ContentGuard
-        item = self._pc_custom_list.currentItem()
-        if item:
-            ContentGuard.instance().remove_custom(item.text())
-            self._pc_custom_list.takeItem(self._pc_custom_list.row(item))
+        if not hasattr(self, "_pc_custom_card") or not hasattr(self, "_pc_topic_card"):
+            return
+        items = ContentGuard.instance().custom_items
+        sites = [v for v in items if not self._is_topic_rule(v)]
+        topics = [v for v in items if self._is_topic_rule(v)]
+        self._pc_custom_card.set_items(sites)
+        self._pc_topic_card.set_items(topics)
 
-    def _add_topic_guard_rule(self) -> None:
+    def _add_guard_entries(self, raw: str, source: str) -> None:
         from protection.content_guard import ContentGuard
-        value, ok = QInputDialog.getText(
+
+        guard = ContentGuard.instance()
+        card = self._pc_custom_card if source == "sites" else self._pc_topic_card
+        parts = [p.strip() for p in raw.split(",") if p.strip()]
+        if not parts:
+            card.show_status("Enter a valid value first.", kind="warning")
+            return
+
+        existing_lower = {item.lower() for item in guard.custom_items}
+        added_same: list[str] = []
+        added_other: list[str] = []
+        duplicates: list[str] = []
+        invalid: list[str] = []
+
+        for part in parts:
+            normalized = guard.normalize_custom_entry(part)
+            if not normalized:
+                invalid.append(part)
+                continue
+            if normalized.lower() in existing_lower:
+                duplicates.append(normalized)
+                continue
+            if guard.add_custom(normalized):
+                existing_lower.add(normalized.lower())
+                is_topic = self._is_topic_rule(normalized)
+                if (source == "topics" and is_topic) or (source == "sites" and not is_topic):
+                    added_same.append(normalized)
+                else:
+                    added_other.append(normalized)
+
+        card.clear_input()
+        self._refresh_guard_chip_lists()
+
+        notes: list[str] = []
+        if added_same:
+            notes.append(f"Added {len(added_same)}: {', '.join(added_same)}")
+        if added_other:
+            dest = "Blocked topics & keywords" if source == "sites" else "Custom blocked sites"
+            notes.append(f"Moved {len(added_other)} to {dest}")
+        if duplicates:
+            notes.append(f"Already blocked: {', '.join(duplicates)}")
+        if invalid:
+            notes.append(f"Invalid: {', '.join(invalid)}")
+
+        if notes:
+            kind = "success" if (added_same or added_other) else "warning"
+            card.show_status(" • ".join(notes), kind=kind)
+        else:
+            card.show_status("No valid entries found.", kind="warning")
+
+    def _remove_guard_entry(self, value: str, source: str) -> None:
+        from protection.content_guard import ContentGuard
+        ContentGuard.instance().remove_custom(value)
+        self._refresh_guard_chip_lists()
+        card = self._pc_custom_card if source == "sites" else self._pc_topic_card
+        card.show_status(f"Removed {value}", kind="info")
+
+    def _clear_guard_entries(self, kind: str) -> None:
+        from protection.content_guard import ContentGuard
+        card = self._pc_custom_card if kind == "sites" else self._pc_topic_card
+        targets = card.item_texts()
+        if not targets:
+            return
+        label = "custom blocked sites" if kind == "sites" else "blocked topics & keywords"
+        reply = QMessageBox.question(
             self,
-            "Add blocked topic or keyword",
-            "Topic or keyword (for example, free fire or s8ul):",
+            f"Clear {label}",
+            f"Remove all {len(targets)} {label}?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
         )
-        if ok and value.strip() and ContentGuard.instance().add_custom(value.strip()):
-            self._pc_topic_list.addItem(value.strip())
-            self._pc_custom_list.addItem(value.strip())
-
-    def _remove_topic_guard_rule(self) -> None:
-        from protection.content_guard import ContentGuard
-        item = self._pc_topic_list.currentItem()
-        if item:
-            text = item.text()
-            ContentGuard.instance().remove_custom(text)
-            self._pc_topic_list.takeItem(self._pc_topic_list.row(item))
-            for i in range(self._pc_custom_list.count()):
-                if self._pc_custom_list.item(i).text() == text:
-                    self._pc_custom_list.takeItem(i)
-                    break
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        guard = ContentGuard.instance()
+        for value in targets:
+            guard.remove_custom(value)
+        self._refresh_guard_chip_lists()
+        card.show_status(f"Cleared {len(targets)} {label}.", kind="info")
 
     def _build_productivity_page(self) -> QWidget:
         page = QWidget()
@@ -1489,6 +1871,10 @@ class SettingsPage(QWidget):
             }}
         """)
         self._update_theme_btn_styles()
+        if hasattr(self, "_pc_custom_card"):
+            self._pc_custom_card.apply_theme(tm)
+        if hasattr(self, "_pc_topic_card"):
+            self._pc_topic_card.apply_theme(tm)
 
     def _on_sg_mode_changed(self) -> None:
         is_smart = self._sg_mode_combo.currentData() == "smart"
@@ -1549,6 +1935,7 @@ class SettingsPage(QWidget):
             self._pc_tiktok.setChecked(self._sm.get_bool("pc_block_tiktok", False))
         if hasattr(self, "_pc_shortform"):
             self._pc_shortform.setChecked(self._sm.get_bool("shortform_blocking_enabled", True))
+        self._refresh_guard_chip_lists()
         if hasattr(self, "_prod_nudge"):
             self._prod_nudge.setChecked(self._sm.get_bool("attention_nudge_enabled", True))
         if hasattr(self, "_prod_break"):

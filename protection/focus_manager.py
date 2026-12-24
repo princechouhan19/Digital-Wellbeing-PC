@@ -389,7 +389,10 @@ class FocusManager(QObject):
             guard = ContentGuard.instance()
             content_guard_enabled = bool(guard.enabled)
             if content_guard_enabled:
-                blocked_keywords = list(guard.custom_items)
+                blocked_keywords = [
+                    item for item in guard.custom_items
+                    if "." not in item and "/" not in item
+                ]
         except Exception as exc:
             logger.debug("[FOCUS] Content guard keywords unavailable: %s", exc)
 
@@ -711,6 +714,21 @@ class FocusManager(QObject):
             "[FOCUS] Emergency exit requested; lockout holds for %d more minutes.",
             cooldown_minutes,
         )
+        return True
+
+    def extend_session(self, minutes: int = 5) -> bool:
+        """Add extra minutes to the currently active focus session."""
+        if not self._is_active:
+            return False
+        delta = max(1, int(minutes)) * 60
+        self._seconds_remaining += delta
+        self._session_total_seconds += delta
+        try:
+            self._save_active_session(max(1, self._session_total_seconds // 60))
+        except Exception as exc:
+            logger.debug("[FOCUS] Could not persist extended session: %s", exc)
+        self.tick.emit(self._seconds_remaining)
+        logger.info("[FOCUS] Extended active session by +%dm.", minutes)
         return True
 
     def _do_stop(self, reason: str = "manual", completed: bool = False) -> bool:

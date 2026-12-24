@@ -116,9 +116,19 @@ class FocusActiveViewMixin:
 
         layout.addWidget(apps_panel, 0, Qt.AlignmentFlag.AlignCenter)
 
-        # End Session Control Button
+        # End Session / Break Control Buttons
         btn_box = QHBoxLayout()
+        btn_box.setSpacing(10)
         btn_box.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self._active_extend_btn = QPushButton("+5m")
+        self._active_extend_btn.setObjectName("stepper_btn")
+        self._active_extend_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._active_extend_btn.setMinimumHeight(46)
+        self._active_extend_btn.setMinimumWidth(78)
+        self._active_extend_btn.setToolTip("Extend this session without interrupting flow")
+        self._active_extend_btn.clicked.connect(self._on_extend_active)
+        btn_box.addWidget(self._active_extend_btn)
 
         self._active_stop_btn = QPushButton("End Focus Session")
         self._active_stop_btn.setObjectName("active_stop_btn")

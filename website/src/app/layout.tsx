@@ -123,7 +123,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
         />
       </head>
-      <body suppressHydrationWarning className={`${inter.variable} min-h-screen bg-background font-sans antialiased text-foreground selection:bg-dw-emerald/20 selection:text-white`}>
+      <body suppressHydrationWarning className={`${inter.variable} min-h-screen bg-background font-sans antialiased text-foreground selection:bg-dw-emerald/25 selection:text-emerald-950 dark:selection:text-emerald-100`}>
         <Navbar />
         {children}
         <Footer />

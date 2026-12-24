@@ -53,12 +53,25 @@
   @media (prefers-reduced-motion: no-preference) {
     html {
       scroll-behavior: smooth;
+      scroll-padding-top: 72px;
     }
   }
 
   :focus-visible {
     outline: 2px solid var(--color-dw-emerald);
     outline-offset: 2px;
+  }
+
+  /* Transitions.dev motion tokens */
+  :root {
+    --duration-stagger: 40ms;
+    --duration-micro: 80ms;
+    --duration-quick: 150ms;
+    --duration-fast: 250ms;
+    --duration-medium: 350ms;
+    --duration-slow: 400ms;
+    --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --distance-base: 8px;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -96,7 +109,10 @@
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.09);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    background-color var(--duration-quick, 150ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color var(--duration-quick, 150ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--duration-quick, 150ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .glass-pill:hover {
@@ -105,11 +121,12 @@
 }
 
 .glass-card {
-  background: rgba(16, 20, 26, 0.75);
+  background: rgba(16, 20, 26, 0.78);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.4);
+  border-top-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.45);
 }
 
 /* Glass Surfaces - Light Theme Overrides */

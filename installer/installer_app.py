@@ -8,10 +8,11 @@ _installer_dir = Path(__file__).resolve().parent
 if str(_installer_dir) not in sys.path:
     sys.path.insert(0, str(_installer_dir))
 
-from PySide6.QtCore import Qt, QThread, Signal, QRectF, QTimer
-from PySide6.QtGui import QPainter, QColor, QPainterPath, QPixmap
+from PySide6.QtCore import Qt, QThread, Signal, QRectF, QTimer, QPropertyAnimation, QEasingCurve
+from PySide6.QtGui import QPainter, QColor, QPainterPath, QPixmap, QPen, QLinearGradient
 from PySide6.QtWidgets import (QApplication, QWidget, QLabel, QPushButton, QVBoxLayout,
-    QHBoxLayout, QLineEdit, QProgressBar, QCheckBox, QTextEdit, QFileDialog, QStackedWidget, QFrame)
+    QHBoxLayout, QLineEdit, QProgressBar, QCheckBox, QTextEdit, QFileDialog, QStackedWidget,
+    QFrame, QGraphicsOpacityEffect)
 
 from branding import get_logo_pixmap, get_app_icon
 
@@ -28,11 +29,12 @@ def _load_app_version() -> str:
                         return str(v)
     except Exception:
         pass
-    return "4.4.6"
+    return "4.5.0"
 
 APP, VER, EXE = "Digital Wellbeing", _load_app_version(), "DigitalWellbeing.exe"
-ACCENT, BG, CARD, LINE = "#3E8BFF", "#0B0B0E", "#17171D", "#26262D"
-TXT, SUB, DANGER, SUCCESS = "#F3F3F6", "#9B9BA6", "#FF6B6B", "#4CAF50"
+ACCENT, BG, CARD, LINE = "#3E8BFF", "#0A0A0E", "#131318", "rgba(255, 255, 255, 22)"
+LINE_HEX = "#24242E"
+TXT, SUB, DANGER, SUCCESS = "#F5F5F7", "#9898A4", "#FF5E57", "#30D158"
 
 def get_default_install_dir():
     local_app_data = os.environ.get("LOCALAPPDATA")
@@ -360,10 +362,14 @@ class UpdateWindow(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         path = QPainterPath()
-        path.addRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 14, 14)
-        p.fillPath(path, QColor("#141416"))
-        p.setPen(QColor(LINE))
+        path.addRoundedRect(r, 16, 16)
+        p.fillPath(path, QColor("#111116"))
+        grad = QLinearGradient(0, r.top(), 0, r.bottom())
+        grad.setColorAt(0.0, QColor(255, 255, 255, 54))
+        grad.setColorAt(1.0, QColor(255, 255, 255, 18))
+        p.setPen(QPen(grad, 1.0))
         p.drawPath(path)
 
     def _start_update(self):
@@ -376,7 +382,7 @@ class UpdateWindow(QWidget):
         self.worker = InstallWorker(payload, self.target, self.opts)
         self.worker.step.connect(lambda s, p: (self.status_lbl.setText(s), self.bar.setValue(p)))
         self.worker.detail.connect(self.detail_lbl.setText)
-        self.worker.progress.connect(self.bar.setValue)
+        self.worker.progress.connect(lambda p: (self.bar.setValue(p), self.ver_badge.setText(f"Upgrading to v{VER} · {p}%")))
         self.worker.failed.connect(self._on_failed)
         self.worker.done_ok.connect(self._on_done)
         self.worker.start()
@@ -412,9 +418,9 @@ class TitleBar(QWidget):
         lay = QHBoxLayout(self); lay.setContentsMargins(20, 0, 12, 0)
         t = QLabel(f"{APP} Setup"); t.setStyleSheet("color:%s;font-size:13px;font-weight:600;" % SUB)
         lay.addWidget(t); lay.addStretch()
-        for sym, cb in (("—", lambda: self.window().showMinimized()), ("✕", self.window().close)):
+        for sym, cb in (("–", lambda: self.window().showMinimized()), ("×", self.window().close)):
             b = QPushButton(sym); b.setFixedSize(34, 26); b.setCursor(Qt.PointingHandCursor)
-            b.setStyleSheet("QPushButton{background:transparent;color:%s;border:none;border-radius:6px;font-size:13px;}"
+            b.setStyleSheet("QPushButton{background:transparent;color:%s;border:none;border-radius:6px;font-size:15px;padding:0px;}"
                             "QPushButton:hover{background:#1E1E24;color:%s;}" % (SUB, TXT))
             b.clicked.connect(cb); lay.addWidget(b)
             
@@ -491,9 +497,15 @@ class Installer(QWidget):
 
     def paintEvent(self, _):
         p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         path = QPainterPath()
-        path.addRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 14, 14)
-        p.fillPath(path, QColor(BG)); p.setPen(QColor(LINE)); p.drawPath(path)
+        path.addRoundedRect(r, 16, 16)
+        p.fillPath(path, QColor(BG))
+        grad = QLinearGradient(0, r.top(), 0, r.bottom())
+        grad.setColorAt(0.0, QColor(255, 255, 255, 42))
+        grad.setColorAt(1.0, QColor(255, 255, 255, 14))
+        p.setPen(QPen(grad, 1.0))
+        p.drawPath(path)
 
     def _brand_panel(self):
         panel = QFrame()
@@ -501,50 +513,65 @@ class Installer(QWidget):
         panel.setFixedWidth(268)
         panel.setStyleSheet(f"""
             QFrame#brandPanel {{
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #0F131D, stop:1 #0B0B0E);
+                background: qlineargradient(x1:0, y1:0, x2:0.8, y2:1, stop:0 #111521, stop:0.55 #0D0F16, stop:1 #0A0A0E);
                 border: none;
-                border-right: 1px solid {LINE};
-                border-top-left-radius: 14px;
-                border-bottom-left-radius: 14px;
+                border-right: 1px solid {LINE_HEX};
+                border-top-left-radius: 16px;
+                border-bottom-left-radius: 16px;
             }}
             QFrame#brandPanel QLabel {{
                 background: transparent;
                 border: none;
-                border-right: none;
                 padding: 0px;
                 margin: 0px;
             }}
         """)
-        lay = QVBoxLayout(panel); lay.setContentsMargins(26, 30, 22, 24); lay.setSpacing(6)
-        
-        # Google Digital Wellbeing Official Logo
-        logo = QLabel(); logo.setFixedSize(52, 52); logo.setAlignment(Qt.AlignCenter)
-        logo.setStyleSheet("border: none; background: transparent;")
-        pix = get_logo_pixmap(52)
+        lay = QVBoxLayout(panel); lay.setContentsMargins(24, 28, 22, 24); lay.setSpacing(6)
+
+        logo = QLabel(); logo.setFixedSize(48, 48); logo.setAlignment(Qt.AlignCenter)
+        pix = get_logo_pixmap(48)
         if pix and not pix.isNull():
             logo.setPixmap(pix)
         else:
             logo.setText("DW")
-            logo.setStyleSheet(f"background:{ACCENT};color:white;font-size:20px;font-weight:700;border-radius:12px;border:none;")
+            logo.setStyleSheet(f"background:{ACCENT};color:white;font-size:18px;font-weight:700;border-radius:12px;")
         lay.addWidget(logo); lay.addSpacing(10)
-        
+
         name = QLabel("Digital Wellbeing")
-        name.setStyleSheet(f"color:{TXT};font-size:19px;font-weight:700;letter-spacing:-0.3px;border:none;background:transparent;")
-        tag = QLabel("Intelligent screen-time & focus suite.")
+        name.setStyleSheet(f"color:{TXT};font-size:18px;font-weight:700;letter-spacing:-0.3px;")
+        tag = QLabel("Screen-time intelligence & focus suite for Windows.")
         tag.setWordWrap(True)
-        tag.setStyleSheet(f"color:{SUB};font-size:12px;line-height:1.4;border:none;background:transparent;")
-        lay.addWidget(name); lay.addWidget(tag); lay.addSpacing(26)
-        
+        tag.setStyleSheet(f"color:{SUB};font-size:12px;line-height:1.4;")
+        lay.addWidget(name); lay.addWidget(tag); lay.addSpacing(22)
+
+        # Modern step rail with circular badge + label
+        self.step_rows = []
+        self.step_badges = []
         self.step_labels = []
-        for s in self.STEPS:
+        for idx, s in enumerate(self.STEPS):
+            row_w = QFrame()
+            row_w.setObjectName("stepRow")
+            rl = QHBoxLayout(row_w)
+            rl.setContentsMargins(10, 8, 12, 8)
+            rl.setSpacing(12)
+
+            badge = QLabel(str(idx + 1))
+            badge.setFixedSize(22, 22)
+            badge.setAlignment(Qt.AlignCenter)
             lb = QLabel(s)
-            lb.setStyleSheet(f"color:{SUB};font-size:13px;padding:6px 0;border:none;background:transparent;")
-            self.step_labels.append(lb); lay.addWidget(lb)
-            
+
+            rl.addWidget(badge)
+            rl.addWidget(lb, 1)
+            self.step_rows.append(row_w)
+            self.step_badges.append(badge)
+            self.step_labels.append(lb)
+            lay.addWidget(row_w)
+
         lay.addStretch()
-        ver = QLabel(f"v{VER}  ·  Prince Chouhan")
-        ver.setStyleSheet(f"color:{SUB};font-size:11px;font-weight:500;border:none;background:transparent;")
-        lay.addWidget(ver)
+
+        ver_pill = QLabel(f"v{VER}  ·  Prince Chouhan")
+        ver_pill.setStyleSheet("color:#7E7E8B;font-size:11px;font-weight:500;")
+        lay.addWidget(ver_pill)
         return panel
 
     def _navbar(self):
@@ -640,22 +667,33 @@ class Installer(QWidget):
             f_lay.setSpacing(12)
             
             feats = [
-                ("Precision Screen Analytics", "Automated tracking of foreground applications and domains with idle distinction."),
-                ("Smart Focus & App Shield", "Distraction blocking, customizable focus sessions, and granular application limits."),
-                ("SleepGuard & Circadian Protection", "Intelligent downtime scheduling, bedtime reminders, and screen rest protection."),
-                ("Private by Design", "100% offline local SQLite database — your personal activity data never leaves this PC.")
+                ("1", "#3E8BFF", "Precision Screen Analytics", "Automatic foreground app & website tracking with idle detection."),
+                ("2", "#30D158", "Fluid Dynamic Notch & Mascot", "Spring-animated desktop notch with music, lyrics, timer, and shelf."),
+                ("3", "#FF9F0A", "Smart Focus & App Shield", "Distraction blocking, focus sessions, and daily usage limits."),
+                ("4", "#BF5AF2", "Private by Design", "100% offline local SQLite database — your data never leaves this PC.")
             ]
-            for title, desc in feats:
+            for num, col_hex, title, desc in feats:
+                row = QHBoxLayout()
+                row.setSpacing(14)
+                dot = QLabel(num)
+                dot.setFixedSize(28, 28)
+                dot.setAlignment(Qt.AlignCenter)
+                dot.setStyleSheet(
+                    f"background: rgba(255,255,255,0.06); color: {col_hex}; "
+                    f"border: 1px solid {col_hex}44; border-radius: 9px; font-size: 12px; font-weight: 700;"
+                )
+                row.addWidget(dot, 0, Qt.AlignTop)
                 col = QVBoxLayout()
                 col.setSpacing(2)
                 t_lbl = QLabel(title)
-                t_lbl.setStyleSheet("color: #FFFFFF; font-size: 13px; font-weight: 600; border: none; background: transparent; padding: 0;")
+                t_lbl.setStyleSheet("color: #FFFFFF; font-size: 13px; font-weight: 600;")
                 d_lbl = QLabel(desc)
                 d_lbl.setWordWrap(True)
-                d_lbl.setStyleSheet(f"color: {SUB}; font-size: 12px; border: none; background: transparent; padding: 0;")
+                d_lbl.setStyleSheet(f"color: {SUB}; font-size: 12px;")
                 col.addWidget(t_lbl)
                 col.addWidget(d_lbl)
-                f_lay.addLayout(col)
+                row.addLayout(col, 1)
+                f_lay.addLayout(row)
                 
             lay.addWidget(feat_box)
             lay.addStretch()
@@ -692,10 +730,29 @@ class Installer(QWidget):
         row.addWidget(self.target_edit, 1); row.addWidget(browse)
         lay.addLayout(row)
         
-        lay.addSpacing(6)
-        self.desktop_cb = QCheckBox("Create Desktop shortcut icon"); self.desktop_cb.setChecked(True)
-        self.autostart_cb = QCheckBox("Start Digital Wellbeing automatically when Windows boots")
-        lay.addWidget(self.desktop_cb); lay.addWidget(self.autostart_cb)
+        lay.addSpacing(8)
+        def _opt_card(title: str, desc: str, checked: bool):
+            card = QFrame()
+            card.setStyleSheet(f"QFrame{{background:{CARD};border:1px solid {LINE_HEX};border-radius:11px;}}")
+            cl = QHBoxLayout(card)
+            cl.setContentsMargins(16, 12, 16, 12)
+            cl.setSpacing(12)
+            cb = QCheckBox("")
+            cb.setChecked(checked)
+            cl.addWidget(cb)
+            tc = QVBoxLayout(); tc.setSpacing(1)
+            tl = QLabel(title); tl.setStyleSheet("color:#FFFFFF;font-size:13px;font-weight:600;border:none;background:transparent;")
+            dl = QLabel(desc); dl.setStyleSheet(f"color:{SUB};font-size:11.5px;border:none;background:transparent;")
+            tc.addWidget(tl); tc.addWidget(dl)
+            cl.addLayout(tc, 1)
+            card.mousePressEvent = lambda _e, box=cb: box.setChecked(not box.isChecked())
+            card.setCursor(Qt.PointingHandCursor)
+            return card, cb
+
+        c1, self.desktop_cb = _opt_card("Create Desktop shortcut", "Quick access from your desktop", True)
+        c2, self.autostart_cb = _opt_card("Start with Windows", "Keep tracking & notch ready at login", False)
+        lay.addWidget(c1)
+        lay.addWidget(c2)
         
         self.loc_info = QLabel(""); self.loc_info.setWordWrap(True)
         self.loc_info.setStyleSheet("color:%s;font-size:12px;" % SUB)
@@ -712,20 +769,25 @@ class Installer(QWidget):
         if pix and not pix.isNull():
             prog_logo.setPixmap(pix)
         head.addWidget(prog_logo)
-        
+
         t_col = QVBoxLayout(); t_col.setSpacing(3)
         self.p_title = QLabel("Installing Digital Wellbeing…")
-        self.p_title.setStyleSheet("color:%s;font-size:22px;font-weight:700;" % TXT)
+        self.p_title.setStyleSheet("color:%s;font-size:22px;font-weight:700;letter-spacing:-0.3px;" % TXT)
         t_col.addWidget(self.p_title)
         self.p_step = QLabel("Initializing deployment…")
         self.p_step.setStyleSheet("color:%s;font-size:13px;font-weight:500;" % SUB)
         t_col.addWidget(self.p_step)
         head.addLayout(t_col, 1)
+
+        self.p_pct = QLabel("0%")
+        self.p_pct.setStyleSheet(f"color:{ACCENT};font-size:22px;font-weight:700;")
+        head.addWidget(self.p_pct, 0, Qt.AlignVCenter)
         lay.addLayout(head)
-        lay.addSpacing(10)
-        
+        lay.addSpacing(12)
+
         self.bar = QProgressBar(); self.bar.setFixedHeight(8); self.bar.setTextVisible(False)
         self.bar.setRange(0, 100)
+        self.bar.valueChanged.connect(lambda v: self.p_pct.setText(f"{v}%"))
         lay.addWidget(self.bar)
         
         self.p_detail = QLabel(""); self.p_detail.setStyleSheet("color:#6A6A76;font-size:11px;")
@@ -788,19 +850,43 @@ class Installer(QWidget):
 
     def _set_step(self, idx):
         for i, lb in enumerate(self.step_labels):
+            row = self.step_rows[i]
+            badge = self.step_badges[i]
             if i < idx:
-                lb.setText("✓  " + self.STEPS[i])
-                lb.setStyleSheet(f"color:{ACCENT};font-size:13px;font-weight:500;padding:6px 0;border:none;background:transparent;")
+                badge.setText("✓")
+                badge.setStyleSheet(f"background:{ACCENT};color:#FFFFFF;border-radius:11px;font-size:11px;font-weight:700;")
+                lb.setStyleSheet(f"color:{TXT};font-size:13px;font-weight:500;")
+                row.setStyleSheet("QFrame#stepRow{background:transparent;border-radius:9px;}")
             elif i == idx:
-                lb.setText("●  " + self.STEPS[i])
-                lb.setStyleSheet(f"color:{TXT};font-size:13px;font-weight:700;padding:6px 0;border:none;background:transparent;")
+                badge.setText(str(i + 1))
+                badge.setStyleSheet(f"background:{ACCENT};color:#FFFFFF;border-radius:11px;font-size:11px;font-weight:700;")
+                lb.setStyleSheet("color:#FFFFFF;font-size:13px;font-weight:700;")
+                row.setStyleSheet("QFrame#stepRow{background:rgba(62,139,255,0.14);border:1px solid rgba(62,139,255,0.28);border-radius:9px;}")
             else:
-                lb.setText("○  " + self.STEPS[i])
-                lb.setStyleSheet(f"color:{SUB};font-size:13px;padding:6px 0;border:none;background:transparent;")
+                badge.setText(str(i + 1))
+                badge.setStyleSheet("background:rgba(255,255,255,0.06);color:#6E6E7A;border-radius:11px;font-size:11px;font-weight:600;")
+                lb.setStyleSheet(f"color:{SUB};font-size:13px;")
+                row.setStyleSheet("QFrame#stepRow{background:transparent;border-radius:9px;}")
 
     def _goto(self, idx):
-        self.stack.setCurrentIndex(idx); self._set_step(idx); self._update_nav()
-        if idx == 2: self._refresh_loc_info()
+        self.stack.setCurrentIndex(idx)
+        self._set_step(idx)
+        self._update_nav()
+        if idx == 2:
+            self._refresh_loc_info()
+        # Smooth Apple-style OutCubic fade transition between steps
+        page = self.stack.currentWidget()
+        if page is not None:
+            eff = QGraphicsOpacityEffect(page)
+            page.setGraphicsEffect(eff)
+            anim = QPropertyAnimation(eff, b"opacity", page)
+            anim.setDuration(220)
+            anim.setStartValue(0.0)
+            anim.setEndValue(1.0)
+            anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+            anim.finished.connect(lambda: page.setGraphicsEffect(None))
+            page._fade_anim = anim
+            anim.start()
 
     def _back(self):
         i = self.stack.currentIndex()
@@ -885,11 +971,8 @@ class Installer(QWidget):
         self.worker.progress.connect(self.bar.setValue)
         self.worker.failed.connect(self._failed)
         self.worker.done_ok.connect(self._installed)
-        self._goto(3); self.worker.start()
-        self.worker.progress.connect(self.bar.setValue)
-        self.worker.failed.connect(self._failed)
-        self.worker.done_ok.connect(self._installed)
-        self._goto(3); self.worker.start()
+        self._goto(3)
+        self.worker.start()
 
     def _failed(self, msg):
         self.p_title.setText("Installation Error"); self.p_step.setText(msg)

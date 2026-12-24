@@ -8,14 +8,14 @@
 
 Digital Wellbeing tracks your screen time, protects your attention, and filters the web — all locally, with an Apple-grade interface inspired by macOS Sequoia.
 
-[![Release](https://img.shields.io/badge/Release-v4.4.6-0A84FF.svg?style=flat-square)](https://github.com/princechouhan19/Digital-Wellbeing-PC/releases)
+[![Release](https://img.shields.io/badge/Release-v4.5.0-0A84FF.svg?style=flat-square)](https://github.com/princechouhan19/Digital-Wellbeing-PC/releases)
 [![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.13-30D158.svg?style=flat-square)](https://www.python.org/)
 [![GUI](https://img.shields.io/badge/GUI-PySide6%20%28Qt%29-BF5AF2.svg?style=flat-square)](https://www.qt.io/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-007AFF.svg?style=flat-square)](https://www.microsoft.com/windows)
 [![Privacy](https://img.shields.io/badge/Privacy-100%25%20Local--First-30D158.svg?style=flat-square)](PRIVACY.md)
 [![License](https://img.shields.io/badge/License-MIT-FF9F0A.svg?style=flat-square)](LICENSE)
 
-[**Download Installer (v4.4.6)**](https://digitalwellbeing.vercel.app) • [**User Guide**](docs/USER_GUIDE.md) • [**Architecture**](docs/ARCHITECTURE.md) • [**Roadmap**](ROADMAP.md) • [**Contributing**](CONTRIBUTING.md) • [**Website**](https://digitalwellbeing.vercel.app)
+[**Download Installer (v4.5.0)**](https://digitalwellbeing.vercel.app) • [**User Guide**](docs/USER_GUIDE.md) • [**Architecture**](docs/ARCHITECTURE.md) • [**Roadmap**](ROADMAP.md) • [**Contributing**](CONTRIBUTING.md) • [**Website**](https://digitalwellbeing.vercel.app)
 
 </div>
 
@@ -33,57 +33,78 @@ Tracking runs quietly in the background with negligible CPU footprint; the **Aur
 
 ## Screenshots & Interface Showcase
 
-### Desktop Dynamic Notch & Smart Tasks
+### Desktop Dynamic Notch (`v4.5.0` Isle Engine)
 
-| Smart To-Do List & Process Linking | Ambient Dynamic Desktop Notch |
+| Music Player | Synced Lyrics & Color Wash |
 | :---: | :---: |
-| <img src="docs/screenshots/dark_tasks.png" alt="Smart Tasks" width="100%" /> | <img src="docs/screenshots/ambient_notch.png" alt="Ambient Desktop Notch" width="100%" /> |
-| *Smart task queue directly linked to target apps, duration budgets, and one-click Focus* | *Nectar-inspired screen-edge dynamic pill with spring expand-on-hover & live focus timing* |
+| <img src="docs/screenshots/notch-music.png" alt="Dynamic Notch Music" width="100%" /> | <img src="docs/screenshots/notch-lyrics.png" alt="Dynamic Notch Lyrics" width="100%" /> |
+| *Spring-animated OLED/Glass notch with album art, seekbar & monochrome SVG icons* | *12×12 dominant album-art wash gradient with synced scrolling lyrics* |
+
+| Focus Timer Ring | Reminders & Tasks |
+| :---: | :---: |
+| <img src="docs/screenshots/notch-timer.png" alt="Dynamic Notch Timer" width="100%" /> | <img src="docs/screenshots/notch-reminders.png" alt="Dynamic Notch Reminders" width="100%" /> |
+| *104×104 countdown ring synced with FocusManager, Work/Break steppers & Pause* | *Interactive check rings synced with Smart Tasks* |
+
+| Calendar & Agenda | Screen Time & Devices |
+| :---: | :---: |
+| <img src="docs/screenshots/notch-calendar.png" alt="Dynamic Notch Calendar" width="100%" /> | <img src="docs/screenshots/notch-devices.png" alt="Dynamic Notch Devices" width="100%" /> |
+| *Month grid with today highlight & daily agenda* | *Connected Bluetooth & battery cards with dual-tone battery indicator* |
+
+| App Usage Strip | Charging Pill |
+| :---: | :---: |
+| <img src="docs/screenshots/notch-apps.png" alt="Dynamic Notch Apps" width="100%" /> | <img src="docs/screenshots/notch-charging.png" alt="Dynamic Notch Charging Pill" width="100%" /> |
+| *Today / 7 days / 30 days screen-time bars* | *Compact charging alert pill with animated ring & percentage* |
+
+| Closed Bar & Procedural Companion Mascot |
+| :---: |
+| <img src="docs/screenshots/notch-closed.png" alt="Dynamic Notch Closed Mascot" width="420" /> |
+| *0% idle CPU auto-sleeping 60Hz loop with procedural 3D gaze-tracked companion mascot* |
 
 ---
 
 ### Dashboard & Focus Cockpit
 
-| Real-time Activity Rings | Focus Mode & Attention Blocker |
+| Dashboard (Dark Mode) | Focus Mode & Attention Blocker |
 | :---: | :---: |
-| <img src="docs/screenshots/dark_dashboard.png" alt="Dark Mode Dashboard" width="100%" /> | <img src="docs/screenshots/dark_focus.png" alt="Focus Mode" width="100%" /> |
-| *Real-time category donut ring, top metrics, hourly curve & timeline* | *Pill-rounded cockpit, preset allowlists, tab-level URL closing, and safe lockout* |
+| <img src="docs/screenshots/home-dark.png" alt="Dark Mode Dashboard" width="100%" /> | <img src="docs/screenshots/focus-dark.png" alt="Focus Mode" width="100%" /> |
+| *Daily screen time, top applications, categories & quick focus controls* | *Allowlist presets, process locking & hosts-based website blocking* |
 
 ---
 
-### Deep Analytics & Historical Navigation
+### Usage, Websites & Deep Analytics
 
-| Interactive Period Insights | Activity Trends with Date Navigation |
+| Usage & Hourly Activity | Websites Tracker |
 | :---: | :---: |
-| <img src="docs/screenshots/dark_insights.png" alt="Insights" width="100%" /> | <img src="docs/screenshots/dark_activity.png" alt="Activity Trends" width="100%" /> |
-| *Weekly, monthly, and yearly switcher with automated period comparisons and trend scoring* | *Hourly application logs with interactive ‹ [Date] › historical day navigation* |
+| <img src="docs/screenshots/usage-dark.png" alt="Usage & Hourly Activity" width="100%" /> | <img src="docs/screenshots/websites-dark.png" alt="Websites Tracker" width="100%" /> |
+| *Hourly active distribution & daily app breakdown* | *Domain-level browser tracking with historical navigation* |
+
+| Insights & Trends | Session History |
+| :---: | :---: |
+| <img src="docs/screenshots/insights-dark.png" alt="Insights" width="100%" /> | <img src="docs/screenshots/history-dark.png" alt="Session History" width="100%" /> |
+| *Weekly, monthly & yearly analytics and category insights* | *Chronological activity log across apps and dates* |
 
 ---
 
-### SleepGuard & Website History
+### Smart Tasks, Timers & Boundaries
 
-| Redesigned SleepGuard Bedtime Hero | Websites Tracker with Date Navigation |
+| Smart Tasks & Routines | App Timer Quotas |
 | :---: | :---: |
-| <img src="docs/screenshots/dark_sleepguard.png" alt="SleepGuard" width="100%" /> | <img src="docs/screenshots/dark_websites.png" alt="Websites Tracker" width="100%" /> |
-| *Modern hero layout with live media/lecture detection preventing unwanted bedtime sleep* | *Domain-level web tracking with interactive ‹ [Date] › historical browsing controls* |
+| <img src="docs/screenshots/tasks-dark.png" alt="Smart Tasks" width="100%" /> | <img src="docs/screenshots/app-timer-dark.png" alt="App Timer" width="100%" /> |
+| *Scheduled routines linked directly to Focus & the Dynamic Notch* | *Per-app daily limits with automatic enforcement* |
+
+| App Locker & Windows Hello | SleepGuard Bedtime Protection |
+| :---: | :---: |
+| <img src="docs/screenshots/app-locker-dark.png" alt="App Locker" width="100%" /> | <img src="docs/screenshots/sleepguard-dark.png" alt="SleepGuard" width="100%" /> |
+| *Biometric / PIN protection for sensitive applications* | *Smart inactivity detection with media-aware bedtime protection* |
 
 ---
 
-### Parental Controls & Diagnostics
+### Settings & Themes
 
-| Parental Controls & Productivity Settings | Session Logs & Live System Diagnostics |
+| Dark Mode Settings | Light Mode Dashboard |
 | :---: | :---: |
-| <img src="docs/screenshots/dark_settings.png" alt="Settings" width="100%" /> | <img src="docs/screenshots/dark_session_logs.png" alt="Session Logs" width="100%" /> |
-| *Block short-form doomscrolling (YT Shorts, Reels, TikTok) and esports/gaming (BGMI, Free Fire)* | *Professional system diagnostics panel monitoring event hooks, ticks, and memory with zero emojis* |
-
----
-
-### Security & Boundaries
-
-| App Locker & Windows Hello | SafeBrowse Content Shield |
-| :---: | :---: |
-| <img src="docs/screenshots/dark_app_locker.png" alt="App Locker" width="100%" /> | <img src="docs/screenshots/safebrowse_dark.png" alt="SafeBrowse Shield" width="100%" /> |
-| *Biometric face/fingerprint authentication via native Windows Hello* | *DNS-level adult content filter powered by StevenBlack open-source hosts* |
+| <img src="docs/screenshots/settings-dark.png" alt="Settings" width="100%" /> | <img src="docs/screenshots/home-light.png" alt="Light Mode Dashboard" width="100%" /> |
+| *Categorized preferences, privacy controls & in-app updates* | *Full Light & Dark theme parity across every view* |
 
 ---
 
@@ -243,7 +264,7 @@ For full architectural details, consult the [Architecture Documentation](docs/AR
 ### Standard Windows Installer (Recommended)
 Download and run the installer from the [Releases page](https://digitalwellbeing.vercel.app):
 ```text
-DigitalWellbeingSetup-4.4.6.exe
+DigitalWellbeingSetup-4.5.0.exe
 ```
 
 ### Running from Source

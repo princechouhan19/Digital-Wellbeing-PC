@@ -956,11 +956,19 @@ class FocusTimerWidget(FocusSetupViewMixin, FocusActiveViewMixin, QFrame):
         self.setObjectName("focus_suite_root")
 
         from protection.focus_manager import FocusManager
+        from protection.pomodoro import PomodoroEngine
 
         self._fm = FocusManager.instance()
         self._fm.tick.connect(self._on_tick)
         self._fm.focus_state_changed.connect(self._on_state_changed)
-        self._fm.focus_completed.connect(self.focus_completed.emit)
+        self._fm.focus_completed.connect(self._on_focus_completed_pomo)
+
+        self._pomo = PomodoroEngine.instance()
+        self._pomo.phase_changed.connect(self._on_pomo_phase_changed)
+        self._pomo.break_tick.connect(self._on_break_tick)
+        self._pomo.break_completed.connect(self._on_break_completed)
+        self._pomo.state_updated.connect(self._refresh_pomodoro_ui)
+        self._recommended_pomo_id = "classic"
 
         self._selected_minutes = self.DEFAULT_FOCUS_M
         self._session_total_seconds = self.DEFAULT_FOCUS_M * 60
@@ -1008,6 +1016,7 @@ class FocusTimerWidget(FocusSetupViewMixin, FocusActiveViewMixin, QFrame):
         self._refresh_blocklist_ui()
         self._refresh_websites_ui()
         self._refresh_rules_ui()
+        self._refresh_pomodoro_ui()
         self._sync_ui_state()
 
     def update_theme_style(self) -> None:
@@ -1033,7 +1042,36 @@ class FocusTimerWidget(FocusSetupViewMixin, FocusActiveViewMixin, QFrame):
         )
 
         liquid_glass = SettingsManager().liquid_glass_enabled
-        self.setStyleSheet(build_focus_stylesheet(tm, mode_color, is_dark, liquid_glass=liquid_glass))
+        pomo_css = f"""
+            QFrame#pomodoro_card {{
+                background-color: {tm.color('surface_secondary')};
+                border: 1px solid {tm.color('border')};
+                border-radius: 10px;
+            }}
+            QLabel#pomo_dots {{
+                color: {tm.color('accent')};
+                font-size: 11px;
+                letter-spacing: 2px;
+                background: transparent;
+                border: none;
+            }}
+            QLabel#pomo_daily_badge {{
+                background-color: {tm.color('accent_tint_bg')};
+                color: {tm.color('accent')};
+                border-radius: 9px;
+                padding: 2px 8px;
+                font-size: 11px;
+                font-weight: 700;
+                border: none;
+            }}
+            QLabel#pomo_rec_label {{
+                color: {tm.color('text_sub')};
+                font-size: 11px;
+                background: transparent;
+                border: none;
+            }}
+        """
+        self.setStyleSheet(build_focus_stylesheet(tm, mode_color, is_dark, liquid_glass=liquid_glass) + pomo_css)
 
     def set_preset(self, minutes: int) -> None:
         if self._fm.is_active:
@@ -1290,7 +1328,11 @@ class FocusTimerWidget(FocusSetupViewMixin, FocusActiveViewMixin, QFrame):
 
         if self._fm.is_active:
             self._session_total_seconds = self._fm.session_total_seconds or (self._selected_minutes * 60)
-            self._active_mode_lbl.setText(f"{mode.upper()} FOCUS MODE")
+            p = self._pomo.preset
+            next_lbl = f"{p.long_break_min}m long break" if self._pomo.next_break_is_long else f"{p.short_break_min}m short break"
+            self._active_mode_lbl.setText(
+                f"{mode.upper()} · ROUND {self._pomo.current_round}/{p.rounds_before_long} · NEXT: {next_lbl.upper()}"
+            )
 
             apps = self._fm.current_mode_apps
             websites = self._fm.current_mode_websites
@@ -1308,6 +1350,8 @@ class FocusTimerWidget(FocusSetupViewMixin, FocusActiveViewMixin, QFrame):
             if self._fm.is_lockout:
                 self._active_pill_text.setText(f"LOCKOUT ACTIVE — {mode.upper()}")
                 self._active_stop_btn.setVisible(False)
+                if hasattr(self, "_active_extend_btn"):
+                    self._active_extend_btn.setVisible(False)
                 self._active_mode_lbl.setText(f"{mode.upper()} LOCKOUT · CANNOT END EARLY")
                 self._emergency_btn.setVisible(True)
                 if self._fm.is_emergency_pending:
@@ -1322,6 +1366,11 @@ class FocusTimerWidget(FocusSetupViewMixin, FocusActiveViewMixin, QFrame):
             else:
                 self._active_pill_text.setText(f"FOCUS ACTIVE — {mode.upper()}")
                 self._active_stop_btn.setVisible(True)
+                self._active_stop_btn.setText("End Focus Session")
+                self._active_stop_btn.setIcon(get_icon("stop", "#FF453A", 16))
+                if hasattr(self, "_active_extend_btn"):
+                    self._active_extend_btn.setVisible(True)
+                    self._active_extend_btn.setText("+5m")
                 self._emergency_btn.setVisible(False)
             q_acc = QColor(mode_color)
             r, g, b = q_acc.red(), q_acc.green(), q_acc.blue()
@@ -1339,6 +1388,46 @@ class FocusTimerWidget(FocusSetupViewMixin, FocusActiveViewMixin, QFrame):
                 }}
             """)
 
+            self._stack.setCurrentIndex(1)
+        elif self._pomo.is_on_break:
+            is_long = self._pomo.phase == "long_break"
+            break_color = "#30D158"
+            title = "LONG BREAK" if is_long else "SHORT BREAK"
+            self._active_mode_lbl.setText(
+                f"{title} · {self._pomo.completed_today}/{self._pomo.daily_goal} ROUNDS TODAY"
+            )
+            self._active_pill_icon.setPixmap(get_pixmap("sparkles", color=break_color, size=14))
+            self._active_pill_text.setText(f"{title} — GUARDRAILS PAUSED")
+            self._active_status_pill.setStyleSheet(f"""
+                QFrame#active_focus_pill {{
+                    background: rgba(48, 209, 88, 0.14);
+                    border: 1.5px solid rgba(48, 209, 88, 0.38);
+                    border-radius: 12px;
+                }}
+                QLabel#active_pill_text {{
+                    font-size: 11px;
+                    font-weight: 700;
+                    color: {break_color};
+                    letter-spacing: 0.8px;
+                }}
+            """)
+            self._active_apps_summary.setText("App & website blocks paused while you recharge")
+            self._active_websites_summary.setText("Step away, stretch, and rest your eyes")
+            if hasattr(self, "_active_extend_btn"):
+                self._active_extend_btn.setVisible(True)
+                self._active_extend_btn.setText("+2m")
+            self._active_stop_btn.setVisible(True)
+            self._active_stop_btn.setText("Skip Break")
+            self._active_stop_btn.setIcon(get_icon("play", break_color, 16))
+            self._emergency_btn.setVisible(False)
+            self._active_focus_ring.update_state(
+                time_text=self._format_time(self._pomo.break_remaining_s),
+                progress=0.0,
+                tag_text=title,
+                status_text="Guardrails paused · recharge",
+                mode_color=break_color,
+                is_active=True,
+            )
             self._stack.setCurrentIndex(1)
         else:
             self._stack.setCurrentIndex(0)
@@ -1408,6 +1497,8 @@ class FocusTimerWidget(FocusSetupViewMixin, FocusActiveViewMixin, QFrame):
                 strict_mode=strict,
                 lockout=lockout,
             )
+            if started:
+                self._pomo.on_focus_started()
             if started and lockout:
                 # A lockout must be visible: bring the host window forward.
                 host = self.window()
@@ -1417,6 +1508,11 @@ class FocusTimerWidget(FocusSetupViewMixin, FocusActiveViewMixin, QFrame):
                     host.activateWindow()
 
     def _stop_timer(self) -> None:
+        if self._pomo.is_on_break:
+            self._pomo.skip_break()
+            self._sync_ui_state()
+            return
+
         if not self._fm.is_active:
             self._selected_minutes = self.DEFAULT_FOCUS_M
             self._session_total_seconds = self.DEFAULT_FOCUS_M * 60
@@ -1440,8 +1536,94 @@ class FocusTimerWidget(FocusSetupViewMixin, FocusActiveViewMixin, QFrame):
             dialog = PinDialog(self._fm._pin_manager, self.window())
             if dialog.exec():
                 self._fm.stop_focus_after_pin_dialog()
+                self._pomo.on_focus_stopped_early()
         else:
             self._fm.stop_focus()
+            self._pomo.on_focus_stopped_early()
+
+    # ── Smart Pomodoro helpers ─────────────────────────────────────────
+    def _select_pomodoro_preset(self, preset_id: str) -> None:
+        if self._fm.is_active:
+            return
+        self._pomo.set_preset(preset_id)
+        self.set_preset(self._pomo.preset.focus_min)
+        self._refresh_pomodoro_ui()
+
+    def _apply_pomodoro_recommendation(self) -> None:
+        if self._fm.is_active:
+            return
+        self._select_pomodoro_preset(self._recommended_pomo_id)
+
+    def _on_pomo_auto_break_toggled(self, checked: bool) -> None:
+        self._pomo.set_auto_break(checked)
+
+    def _refresh_pomodoro_ui(self) -> None:
+        if not hasattr(self, "_pomo_preset_btns"):
+            return
+        preset = self._pomo.preset
+        for pid, btn in self._pomo_preset_btns.items():
+            btn.setChecked(pid == self._pomo.preset_id)
+
+        done = self._pomo.completed_today
+        goal = self._pomo.daily_goal
+        total_dots = preset.rounds_before_long
+        filled = done % total_dots
+        if done > 0 and filled == 0 and self._pomo.is_on_break:
+            filled = total_dots
+        self._pomo_dots_lbl.setText(" ".join("●" if i < filled else "○" for i in range(total_dots)))
+        self._pomo_daily_lbl.setText(f"{done}/{goal} today")
+
+        self._pomo_auto_break_switch.blockSignals(True)
+        self._pomo_auto_break_switch.setChecked(self._pomo.auto_break)
+        self._pomo_auto_break_switch.blockSignals(False)
+
+        rec_id, reason = self._pomo.get_recommendation()
+        self._recommended_pomo_id = rec_id
+        from protection.pomodoro import POMODORO_PRESETS
+        rec = POMODORO_PRESETS[rec_id]
+        if rec_id == self._pomo.preset_id:
+            self._pomo_rec_lbl.setText(f"Smart pace: {rec.name} {rec.short_label} — {reason}")
+            self._pomo_apply_rec_btn.setVisible(False)
+        else:
+            self._pomo_rec_lbl.setText(f"Recommended: {rec.name} {rec.short_label} — {reason}")
+            self._pomo_apply_rec_btn.setVisible(True)
+
+    def _on_focus_completed_pomo(self) -> None:
+        self._pomo.on_focus_completed()
+        self.focus_completed.emit()
+        self._sync_ui_state()
+
+    def _on_pomo_phase_changed(self, phase: str) -> None:
+        self._sync_ui_state()
+
+    def _on_break_tick(self, seconds: int) -> None:
+        if not self._pomo.is_on_break:
+            return
+        total = max(1, self._pomo.break_total_s)
+        elapsed = max(0, total - seconds)
+        pct = elapsed / total
+        is_long = self._pomo.phase == "long_break"
+        self._active_focus_ring.update_state(
+            time_text=self._format_time(seconds),
+            progress=pct,
+            tag_text="LONG BREAK" if is_long else "SHORT BREAK",
+            status_text="Guardrails paused · recharge",
+            mode_color="#30D158",
+            is_active=True,
+        )
+        self._active_elapsed_pill.set_value(f"{elapsed // 60}m rested")
+        self._active_remaining_pill.set_value(f"{seconds // 60}m left")
+
+    def _on_break_completed(self) -> None:
+        self._refresh_pomodoro_ui()
+        self._sync_ui_state()
+
+    def _on_extend_active(self) -> None:
+        if self._fm.is_active and not self._fm.is_lockout:
+            self._fm.extend_session(5)
+            self._session_total_seconds = self._fm.session_total_seconds
+        elif self._pomo.is_on_break:
+            self._pomo.extend_break(2)
 
     @staticmethod
     def _format_time(seconds: int) -> str:

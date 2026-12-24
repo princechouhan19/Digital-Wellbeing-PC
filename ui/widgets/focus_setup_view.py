@@ -130,6 +130,73 @@ class FocusSetupViewMixin:
         self._reset_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._reset_btn.clicked.connect(self._stop_timer)
         session_layout.addWidget(self._reset_btn, 0, Qt.AlignmentFlag.AlignRight)
+
+        # ── Smart Pomodoro section ─────────────────────────────────────────
+        from protection.pomodoro import POMODORO_PRESETS, PRESET_ORDER
+
+        pomo_frame = QFrame()
+        pomo_frame.setObjectName("pomodoro_card")
+        pomo_layout = QVBoxLayout(pomo_frame)
+        pomo_layout.setContentsMargins(12, 10, 12, 10)
+        pomo_layout.setSpacing(8)
+
+        pomo_hdr = QHBoxLayout()
+        pomo_hdr.setSpacing(8)
+        pomo_eye = QLabel("SMART POMODORO")
+        pomo_eye.setObjectName("section_eyebrow")
+        pomo_hdr.addWidget(pomo_eye)
+        pomo_hdr.addStretch()
+        self._pomo_dots_lbl = QLabel("○ ○ ○ ○")
+        self._pomo_dots_lbl.setObjectName("pomo_dots")
+        pomo_hdr.addWidget(self._pomo_dots_lbl)
+        self._pomo_daily_lbl = QLabel("0/6 today")
+        self._pomo_daily_lbl.setObjectName("pomo_daily_badge")
+        pomo_hdr.addWidget(self._pomo_daily_lbl)
+        pomo_layout.addLayout(pomo_hdr)
+
+        pomo_row = QHBoxLayout()
+        pomo_row.setSpacing(4)
+        self._pomo_preset_btns = {}
+        for pid in PRESET_ORDER:
+            preset = POMODORO_PRESETS[pid]
+            btn = QPushButton(f"{preset.name} {preset.short_label}")
+            btn.setObjectName("preset_chip")
+            btn.setCheckable(True)
+            btn.setToolTip(
+                f"{preset.focus_min}m focus · {preset.short_break_min}m short break · "
+                f"{preset.long_break_min}m long break every {preset.rounds_before_long} rounds"
+            )
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda checked, p=pid: self._select_pomodoro_preset(p))
+            pomo_row.addWidget(btn, 1)
+            self._pomo_preset_btns[pid] = btn
+        pomo_layout.addLayout(pomo_row)
+
+        rec_row = QHBoxLayout()
+        rec_row.setSpacing(6)
+        self._pomo_rec_lbl = QLabel("")
+        self._pomo_rec_lbl.setObjectName("pomo_rec_label")
+        self._pomo_rec_lbl.setWordWrap(True)
+        rec_row.addWidget(self._pomo_rec_lbl, 1)
+        self._pomo_apply_rec_btn = QPushButton("Apply")
+        self._pomo_apply_rec_btn.setObjectName("text_link_btn")
+        self._pomo_apply_rec_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._pomo_apply_rec_btn.clicked.connect(self._apply_pomodoro_recommendation)
+        rec_row.addWidget(self._pomo_apply_rec_btn)
+        pomo_layout.addLayout(rec_row)
+
+        auto_row = QHBoxLayout()
+        auto_row.setSpacing(8)
+        auto_lbl = QLabel("Auto-start breaks")
+        auto_lbl.setObjectName("focus_section_sub")
+        auto_row.addWidget(auto_lbl)
+        auto_row.addStretch()
+        self._pomo_auto_break_switch = ToggleSwitch()
+        self._pomo_auto_break_switch.toggled.connect(self._on_pomo_auto_break_toggled)
+        auto_row.addWidget(self._pomo_auto_break_switch)
+        pomo_layout.addLayout(auto_row)
+
+        session_layout.addWidget(pomo_frame)
         body_row.addWidget(session_card, 5)
 
         # Right: tabbed guardrails

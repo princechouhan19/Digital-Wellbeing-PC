@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.5.0] — 2026-12-24
+
+### Added
+- **Isle-Translated Dynamic Notch UI** (`ui/widgets/notch/`, `assets/notch_icons/`):
+  - Rebuilt `AmbientNotch` from scratch as a modular, high-craft Python/PySide6 translation of `zickrian/isle` with exact quarter-circle concave ear/shoulder notch and floating pill silhouettes.
+  - Added symplectic Euler spring physics (`stiffness=155`, `damping=25`, sub-stepped at `1/240s`), interruptible `ViewTransition` cross-fades/slides, and a single auto-sleeping 60Hz animation timer (`0%` idle CPU).
+  - Added 56 crisp monochrome SVG icons tinted dynamically via `QSvgRenderer` with caching.
+  - Added full panel suite: **Music & Lyrics** (with `12×12` dominant album-art color wash), **Notifications**, **Timer / Focus**, **Reminders**, **Shelf** (Clipboard & Files drop tray), **Calendar**, **Apps / Screen Time**, **Devices**, and compact **Charging / Notification pills**.
+  - Added procedural companion **BotMascot** (`mascot.py`) with 8 morphing body shapes, 11 preset colors, 3D gaze-tracked eyes, radial/specular lighting, blinking, breathing, and gestures (`nod`, `shake`, `hop`).
+  - Right-click menu to toggle **Glass / OLED Black**, **Docked Notch / Floating Pill**, **Mascot Shape**, and **Mascot Color**.
+
+### Improved
+- **Installer Setup Wizard UX** (`installer/installer_app.py`):
+  - Modernized the dark setup wizard with a structured numbered/check step rail, smooth fade transitions between steps, feature cards with accent icon badges, clickable option cards for shortcuts and autostart, live percentage readout on the install progress bar, and an upgraded `UpdateWindow` card.
+  - Fixed a duplicate `InstallWorker.start()` call that could trigger double-connect warnings during installation.
+
 ## [4.4.6] — 2026-12-08
 
 ### Added

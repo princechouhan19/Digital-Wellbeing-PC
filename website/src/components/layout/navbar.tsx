@@ -36,9 +36,9 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 flex justify-center px-4 pointer-events-none bg-white/85 dark:bg-[#080a0d]/85 backdrop-blur-xl border-b border-slate-200/80 dark:border-white/10">
-      <nav className="p-3 flex items-center justify-between gap-4 md:gap-8 pointer-events-auto max-w-7xl w-full transition-all duration-300">
+      <nav aria-label="Primary navigation" className="p-3 flex items-center justify-between gap-4 md:gap-8 pointer-events-auto max-w-7xl w-full transition-colors duration-200">
         {/* Left: Canonical Logo + Name */}
-        <Link href="/" className="flex items-center gap-2.5 group">
+        <Link href="/" className="flex items-center gap-2.5 flex-shrink-0 group">
           <div className="relative w-7 h-7 flex-shrink-0 transition-transform duration-300 group-hover:scale-110">
             <Image
               src="/logo.png"
@@ -55,7 +55,7 @@ export function Navbar() {
         </Link>
 
         {/* Center: Navigation Links */}
-        <div className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-700 dark:text-foreground/70">
+        <div className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-700 dark:text-foreground/70">
           <Link
             href="/#product"
             className="hover:text-slate-950 dark:hover:text-foreground transition-colors duration-200"
@@ -89,7 +89,7 @@ export function Navbar() {
         </div>
 
         {/* Right: Theme Toggle & CTA Pill */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-shrink-0">
           {/* Theme toggle */}
           <button
             type="button"

@@ -151,9 +151,9 @@ class ContentGuard:
         for name in self._presets:
             domains.update(PRESET_DOMAINS.get(name, ()))
         for item in self._custom:
-            if "/" not in item:
+            if "." in item and "/" not in item:
                 normalized = domain_of(item)
-                if normalized:
+                if normalized and "." in normalized:
                     domains.add(normalized)
         self._domains = domains
         self._loaded_at = time.monotonic()
@@ -242,13 +242,23 @@ class ContentGuard:
         self._repo.set_setting(SETTING_PRESETS, json.dumps(valid))
         self.invalidate()
 
+    @staticmethod
+    def normalize_custom_entry(value: str) -> str:
+        """Normalize either a domain/path pattern or a plain topic/keyword."""
+        raw = " ".join((value or "").strip().split())
+        if not raw:
+            return ""
+        if "." in raw or "/" in raw:
+            return normalize_pattern(raw)
+        return raw.lower()
+
     def add_custom(self, value: str) -> bool:
-        pattern = normalize_pattern(value)
-        if not pattern:
+        entry = self.normalize_custom_entry(value)
+        if not entry:
             return False
         self._ensure_fresh()
-        items = [item for item in self._custom if item.lower() != pattern.lower()]
-        items.append(pattern)
+        items = [item for item in self._custom if item.lower() != entry.lower()]
+        items.append(entry)
         self._repo.set_setting(SETTING_CUSTOM, json.dumps(items))
         self.invalidate()
         return True

@@ -26,6 +26,10 @@
     "ytd-reel-shelf-renderer",
     "ytd-backstage-post-thread-renderer",
     "ytd-post-renderer",
+    ".ytGridShelfViewModelGridShelfItem",
+    "ytm-shorts-lockup-view-model",
+    "ytm-shorts-lockup-view-model-v2",
+    "yt-lockup-view-model",
   ].join(", ");
 
   function escapeHtml(str) {
@@ -195,7 +199,7 @@
 
   function overlayItem(item, matchedKeyword) {
     ensureOverlayCSS();
-    const target = item.querySelector("#thumbnail") || item;
+    const target = item.querySelector("#dismissible") || item;
     if (target.querySelector(".dw-focus-overlay")) return;
 
     const style = getComputedStyle(target);
