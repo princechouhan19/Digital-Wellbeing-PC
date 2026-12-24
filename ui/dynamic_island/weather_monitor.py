@@ -58,6 +58,70 @@ _STATE_TO_CAPITAL: dict[str, str] = {
 }
 
 
+def fetch_world_countries() -> list[str]:
+    """Fetch all world countries from free CountriesNow API (with instant fallback)."""
+    try:
+        req = urllib.request.Request(
+            "https://countriesnow.space/api/v0.1/countries/iso",
+            headers={"User-Agent": "DigitalWellbeing/4.5.3"},
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        names = sorted({str(item.get("name", "")).strip() for item in data.get("data", []) if item.get("name")})
+        if names:
+            return names
+    except Exception:
+        pass
+    return [
+        "Australia", "Brazil", "Canada", "France", "Germany", "India",
+        "Japan", "Singapore", "United Arab Emirates", "United Kingdom", "United States",
+    ]
+
+
+def fetch_country_states(country: str) -> list[str]:
+    """Fetch all states/regions for a country from free CountriesNow API."""
+    if not country:
+        return []
+    try:
+        payload = json.dumps({"country": country}).encode("utf-8")
+        req = urllib.request.Request(
+            "https://countriesnow.space/api/v0.1/countries/states",
+            data=payload,
+            headers={"Content-Type": "application/json", "User-Agent": "DigitalWellbeing/4.5.3"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        states = sorted({str(s.get("name", "")).strip() for s in data.get("data", {}).get("states", []) if s.get("name")})
+        if states:
+            return states
+    except Exception:
+        pass
+    return []
+
+
+def fetch_state_cities(country: str, state: str) -> list[str]:
+    """Fetch all cities for a (country, state) pair from free CountriesNow API."""
+    if not country or not state:
+        return []
+    try:
+        payload = json.dumps({"country": country, "state": state}).encode("utf-8")
+        req = urllib.request.Request(
+            "https://countriesnow.space/api/v0.1/countries/state/cities",
+            data=payload,
+            headers={"Content-Type": "application/json", "User-Agent": "DigitalWellbeing/4.5.3"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        cities = sorted({str(c).strip() for c in data.get("data", []) if str(c).strip()})
+        if cities:
+            return cities
+    except Exception:
+        pass
+    return []
+
+
 class WeatherMonitor(QThread):
     weather_updated = Signal(dict)
 

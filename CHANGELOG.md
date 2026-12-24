@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.5.4] — 2026-12-24
+
+### Fixed
+- **Packaged EXE WinRT Media Sync** (`requirements.txt`, `digital_wellbeing.spec`):
+  - Added the split WinRT Media Control & Storage Streams packages to `requirements.txt` and added WinRT foundation hidden imports to `digital_wellbeing.spec` so packaged builds sync YouTube & Spotify metadata, cover art, progress, and lyrics reliably.
+
+### Added
+- **3-Level World Weather Location Picker** (`ui/dynamic_island/weather_monitor.py`, `ui/pages/settings.py`):
+  - Added cascading **Country → State → City** dropdowns in Settings covering all countries, states, and cities worldwide, resolving coordinates cleanly and updating the live Dynamic Notch Weather page.
+
 ## [4.5.3] — 2026-12-24
 
 ### Fixed

@@ -1360,32 +1360,43 @@ class SettingsPage(QWidget):
         m_lay.addStretch()
         layout.addWidget(m_row)
 
-        # Weather City Dropdown inside Settings (fixes ISP gateway showing Delhi instead of Rajasthan)
-        from ui.dynamic_island.weather_monitor import PRESET_CITIES as _PRESET_CITIES
+        # 3-Level World Weather Location Picker: 1. Country -> 2. State -> 3. City
         w_row = QFrame()
         w_row.setStyleSheet("QFrame { background: transparent; border: none; }")
-        w_lay = QHBoxLayout(w_row)
-        w_lay.setContentsMargins(0, 6, 0, 6)
-        w_lay.setSpacing(12)
+        w_lay = QVBoxLayout(w_row)
+        w_lay.setContentsMargins(0, 8, 0, 6)
+        w_lay.setSpacing(8)
 
-        w_lbl = QLabel("Notch Weather City")
-        w_lbl.setStyleSheet("font-size: 13px; font-weight: 500;")
-        self._notch_weather_combo = QComboBox()
-        self._notch_weather_combo.setMinimumWidth(210)
-        self._notch_weather_combo.addItem("Select a city…", None)
-        for label, lat, lon in _PRESET_CITIES:
-            self._notch_weather_combo.addItem(label, (label, lat, lon))
-        cur_wcity = self._sm.get_str("weather_city", "")
-        if cur_wcity:
-            w_idx = self._notch_weather_combo.findText(cur_wcity)
-            if w_idx >= 0:
-                self._notch_weather_combo.setCurrentIndex(w_idx)
-        self._notch_weather_combo.currentIndexChanged.connect(self._on_weather_city_selected)
+        w_hdr = QLabel("Notch Weather Location (Country → State → City)")
+        w_hdr.setStyleSheet("font-size: 13px; font-weight: 500;")
+        w_lay.addWidget(w_hdr)
 
-        w_lay.addWidget(w_lbl)
-        w_lay.addWidget(self._notch_weather_combo)
-        w_lay.addStretch()
+        w_combos = QHBoxLayout()
+        w_combos.setSpacing(10)
+
+        self._w_country_combo = QComboBox()
+        self._w_country_combo.setMinimumWidth(150)
+        self._w_country_combo.addItem("1. Country…", "")
+
+        self._w_state_combo = QComboBox()
+        self._w_state_combo.setMinimumWidth(150)
+        self._w_state_combo.addItem("2. State…", "")
+
+        self._w_city_combo = QComboBox()
+        self._w_city_combo.setMinimumWidth(160)
+        self._w_city_combo.addItem("3. City…", "")
+
+        self._w_country_combo.currentIndexChanged.connect(self._on_w_country_changed)
+        self._w_state_combo.currentIndexChanged.connect(self._on_w_state_changed)
+        self._w_city_combo.currentIndexChanged.connect(self._on_w_city_changed)
+
+        w_combos.addWidget(self._w_country_combo, 1)
+        w_combos.addWidget(self._w_state_combo, 1)
+        w_combos.addWidget(self._w_city_combo, 1)
+        w_lay.addLayout(w_combos)
         layout.addWidget(w_row)
+
+        QTimer.singleShot(250, self._load_weather_countries)
 
         # ── Coming soon ──────────────────────────────────────────────────────
         layout.addWidget(self._create_section_title("Scheduling"))
@@ -2082,23 +2093,132 @@ class SettingsPage(QWidget):
         if notch is not None and hasattr(notch, "apply_notch_settings"):
             notch.apply_notch_settings()
 
-    def _on_weather_city_selected(self, _idx: int) -> None:
-        data = self._notch_weather_combo.currentData()
-        if not data:
+    def _load_weather_countries(self) -> None:
+        import threading
+        from ui.dynamic_island.weather_monitor import fetch_world_countries
+
+        def worker():
+            countries = fetch_world_countries()
+            QTimer.singleShot(0, lambda: self._populate_w_countries(countries))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _populate_w_countries(self, countries: list[str]) -> None:
+        if not hasattr(self, "_w_country_combo"):
             return
-        label, lat, lon = data
-        self._sm.set_str("weather_city", str(label))
-        self._sm.set_str("weather_lat", str(lat))
-        self._sm.set_str("weather_lon", str(lon))
+        self._w_country_combo.blockSignals(True)
+        self._w_country_combo.clear()
+        self._w_country_combo.addItem("1. Country…", "")
+        for c in countries:
+            self._w_country_combo.addItem(c, c)
+        saved_c = self._sm.get_str("weather_country", "")
+        if saved_c:
+            idx = self._w_country_combo.findData(saved_c)
+            if idx >= 0:
+                self._w_country_combo.setCurrentIndex(idx)
+                self._w_country_combo.blockSignals(False)
+                self._on_w_country_changed(idx)
+                return
+        self._w_country_combo.blockSignals(False)
+
+    def _on_w_country_changed(self, _idx: int) -> None:
+        import threading
+        from ui.dynamic_island.weather_monitor import fetch_country_states
+        country = str(self._w_country_combo.currentData() or "")
+        self._w_state_combo.blockSignals(True)
+        self._w_state_combo.clear()
+        self._w_state_combo.addItem("Loading states…" if country else "2. State…", "")
+        self._w_state_combo.blockSignals(False)
+        self._w_city_combo.blockSignals(True)
+        self._w_city_combo.clear()
+        self._w_city_combo.addItem("3. City…", "")
+        self._w_city_combo.blockSignals(False)
+        if not country:
+            return
+        self._sm.set_str("weather_country", country)
+
+        def worker():
+            states = fetch_country_states(country)
+            QTimer.singleShot(0, lambda: self._populate_w_states(states))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _populate_w_states(self, states: list[str]) -> None:
+        if not hasattr(self, "_w_state_combo"):
+            return
+        self._w_state_combo.blockSignals(True)
+        self._w_state_combo.clear()
+        self._w_state_combo.addItem("2. State…", "")
+        for s in states:
+            self._w_state_combo.addItem(s, s)
+        saved_s = self._sm.get_str("weather_state", "")
+        if saved_s:
+            idx = self._w_state_combo.findData(saved_s)
+            if idx >= 0:
+                self._w_state_combo.setCurrentIndex(idx)
+                self._w_state_combo.blockSignals(False)
+                self._on_w_state_changed(idx)
+                return
+        self._w_state_combo.blockSignals(False)
+
+    def _on_w_state_changed(self, _idx: int) -> None:
+        import threading
+        from ui.dynamic_island.weather_monitor import fetch_state_cities
+        country = str(self._w_country_combo.currentData() or "")
+        state = str(self._w_state_combo.currentData() or "")
+        self._w_city_combo.blockSignals(True)
+        self._w_city_combo.clear()
+        self._w_city_combo.addItem("Loading cities…" if state else "3. City…", "")
+        self._w_city_combo.blockSignals(False)
+        if not country or not state:
+            return
+        self._sm.set_str("weather_state", state)
+
+        def worker():
+            cities = fetch_state_cities(country, state)
+            QTimer.singleShot(0, lambda: self._populate_w_cities(cities))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _populate_w_cities(self, cities: list[str]) -> None:
+        if not hasattr(self, "_w_city_combo"):
+            return
+        self._w_city_combo.blockSignals(True)
+        self._w_city_combo.clear()
+        self._w_city_combo.addItem("3. City…", "")
+        for c in cities:
+            self._w_city_combo.addItem(c, c)
+        saved_city = self._sm.get_str("weather_city_only", "")
+        if saved_city:
+            idx = self._w_city_combo.findData(saved_city)
+            if idx >= 0:
+                self._w_city_combo.setCurrentIndex(idx)
+        self._w_city_combo.blockSignals(False)
+
+    def _on_w_city_changed(self, _idx: int) -> None:
+        import threading
+        city = str(self._w_city_combo.currentData() or "")
+        state = str(self._w_state_combo.currentData() or "")
+        if not city:
+            return
+        self._sm.set_str("weather_city_only", city)
         main_win = self.window()
         notch = getattr(main_win, "_ambient_notch", None) if main_win else None
-        if notch is not None and hasattr(notch, "_weather_mon") and notch._weather_mon is not None:
-            notch.state.weather_enabled = True
-            notch.state.weather_loading = True
-            notch.state.weather_city = str(label)
-            notch.state.weather_error = ""
-            notch._weather_mon.set_coords(str(label), float(lat), float(lon))
-            notch.update()
+
+        def worker():
+            if notch is not None and hasattr(notch, "_weather_mon") and notch._weather_mon is not None:
+                ok, resolved_city, lat, lon = notch._weather_mon.set_location(city)
+                if ok:
+                    display = f"{city}, {state}" if state else resolved_city
+                    self._sm.set_str("weather_city", display)
+                    self._sm.set_str("weather_lat", str(lat))
+                    self._sm.set_str("weather_lon", str(lon))
+                    notch._weather_mon.set_coords(display, lat, lon)
+                    data = notch._weather_mon.fetch_now()
+                    if data:
+                        notch._weather_mon.weather_updated.emit(data)
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def _on_export_csv(self) -> None:
         days = self._export_range_combo.currentData()

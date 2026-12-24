@@ -15,6 +15,8 @@ hiddenimports = [
     'winrt.windows.data.xml.dom',
     'winrt.windows.media.control',
     'winrt.windows.storage.streams',
+    'winrt.windows.foundation',
+    'winrt.windows.foundation.collections',
     'requests',
     'PIL',
     'qtawesome',
