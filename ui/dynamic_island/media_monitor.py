@@ -1,29 +1,93 @@
 """
-media_monitor.py — Real-time Windows Media Playback, Album Art & Synchronized Lyrics Engine.
-Ported and enhanced for PySide6 & Digital Wellbeing.
+media_monitor.py — Reliable Windows GSMTC Media, Thumbnail & Lyrics Engine.
+
+Fixes common YouTube / Chrome / Edge / Brave GSMTC issues on Windows:
+- Scans ALL active sessions (prefers Playing status=4 over get_current_session()).
+- Polls every 1.0s as a fallback because Chromium SPAs often skip property events.
+- Uses Buffer + InputStreamOptions.READ_AHEAD + DataReader.from_buffer() for thumbnails
+  so random-access streams never hang or return empty bytes.
+- Caches thumbnail bytes per (title, artist) to avoid re-reading streams every tick.
+- Computes true live position: timeline.position + (now_utc - timeline.last_updated_time).
+- Normalizes YouTube titles/artists ("- Topic", "(Official Video)", "Artist - Song")
+  and falls back to lrclib.net/api/search for synced (and plain-text) lyrics.
+- Supports both `winrt` and `winsdk` packages transparently.
 """
 from __future__ import annotations
 
 import asyncio
 import datetime
 import io
+import json
 import re
+import time
+import urllib.parse
+import urllib.request
 from typing import Optional
+
+from PySide6.QtCore import QThread, Signal
+from PySide6.QtGui import QColor, QImage
+
+from core.logger import logger
 
 try:
     from PIL import Image
 except ImportError:
     Image = None
-from PySide6.QtCore import QThread, Signal
-from PySide6.QtGui import QImage, QColor
-import urllib.request
-import urllib.parse
-import json
+
+
+def _import_smtc():
+    """Import Windows SMTC & Streams from either winrt or winsdk."""
+    try:
+        from winrt.windows.media.control import (
+            GlobalSystemMediaTransportControlsSessionManager as SM,
+        )
+        from winrt.windows.storage.streams import (
+            Buffer,
+            DataReader,
+            InputStreamOptions,
+        )
+        return SM, Buffer, DataReader, InputStreamOptions
+    except Exception:
+        from winsdk.windows.media.control import (
+            GlobalSystemMediaTransportControlsSessionManager as SM,
+        )
+        from winsdk.windows.storage.streams import (
+            Buffer,
+            DataReader,
+            InputStreamOptions,
+        )
+        return SM, Buffer, DataReader, InputStreamOptions
+
+
+def _extract_accent(image_data: bytes) -> str:
+    if not image_data:
+        return "#38BDF8"
+    if Image is not None:
+        try:
+            image = Image.open(io.BytesIO(image_data)).convert("RGB").resize((32, 32))
+            colors = image.getcolors(32 * 32) or []
+            filtered = [c for c in colors if 60 < sum(c[1][:3]) < 680]
+            if filtered:
+                dom = max(filtered, key=lambda x: x[0])[1]
+                return f"#{dom[0]:02x}{dom[1]:02x}{dom[2]:02x}"
+            avg = image.resize((1, 1)).getpixel((0, 0))
+            return f"#{avg[0]:02x}{avg[1]:02x}{avg[2]:02x}"
+        except Exception:
+            pass
+    try:
+        qimg = QImage()
+        if qimg.loadFromData(image_data):
+            col = QColor(qimg.scaled(1, 1).pixel(0, 0))
+            if col.isValid():
+                return col.name()
+    except Exception:
+        pass
+    return "#38BDF8"
 
 
 class MediaMonitor(QThread):
-    media_updated = Signal(str, str, str, str, bytes, float, float)
     # args: (status, title, artist, accent_color_hex, thumb_bytes, position_sec, duration_sec)
+    media_updated = Signal(str, str, str, str, bytes, float, float)
     lyrics_updated = Signal(str)
     lyrics_list_updated = Signal(list)  # list[tuple[float, str]]
 
@@ -38,222 +102,290 @@ class MediaMonitor(QThread):
         self.current_title = ""
         self.current_artist = ""
         self.last_state = ""
+        self._cached_thumb_key: tuple[str, str] = ("", "")
+        self._cached_thumb_bytes: bytes = b""
+        self._cached_accent: str = "#38BDF8"
+        self._last_poll_ts: float = 0.0
+        self._Buffer = None
+        self._DataReader = None
+        self._InputStreamOptions = None
 
     def run(self):
         self.loop = asyncio.new_event_loop()
         asyncio.set_event_loop(self.loop)
         try:
             self.loop.run_until_complete(self.monitor_media())
-        except Exception as e:
-            pass
+        except Exception as exc:
+            logger.debug("MediaMonitor loop exited: %s", exc)
+        finally:
+            try:
+                self.loop.close()
+            except Exception:
+                pass
 
     async def monitor_media(self):
         try:
-            from winrt.windows.media.control import (
-                GlobalSystemMediaTransportControlsSessionManager as SM,
-            )
+            SM, Buffer, DataReader, InputStreamOptions = _import_smtc()
+            self._Buffer = Buffer
+            self._DataReader = DataReader
+            self._InputStreamOptions = InputStreamOptions
             self.manager = await SM.request_async()
-            await self.update_media_info()
-            self.manager.add_sessions_changed(self.on_sessions_changed)
-            self.subscribe_to_current_session()
-        except Exception:
+            try:
+                self.manager.add_sessions_changed(self.on_sessions_changed)
+            except Exception:
+                pass
+            await self.update_media_info(force_thumb=True)
+        except Exception as exc:
+            logger.warning("MediaMonitor GSMTC unavailable: %s", exc)
             return
 
         while self._is_running:
+            now = time.monotonic()
+            # Poll every 1.0s — Chromium/YouTube often omits property-change callbacks
+            if now - self._last_poll_ts >= 1.0:
+                self._last_poll_ts = now
+                await self.update_media_info(force_thumb=False)
             await self.check_lyric_sync()
-            await asyncio.sleep(0.05)
+            await asyncio.sleep(0.10)
+
+    def _pick_best_session(self):
+        """Prefer any actively Playing session (status=4) across all browsers/apps."""
+        if not self.manager:
+            return None
+        try:
+            sessions = list(self.manager.get_sessions() or [])
+        except Exception:
+            sessions = []
+
+        best_playing = None
+        best_paused = None
+        for s in sessions:
+            try:
+                info = s.get_playback_info()
+                st = int(info.playback_status) if info else -1
+            except Exception:
+                continue
+            if st == 4 and best_playing is None:
+                best_playing = s
+            elif st == 5 and best_paused is None:
+                best_paused = s
+
+        if best_playing is not None:
+            return best_playing
+        try:
+            cur = self.manager.get_current_session()
+            if cur is not None:
+                return cur
+        except Exception:
+            pass
+        return best_paused
+
+    def subscribe_to_current_session(self):
+        try:
+            new_session = self._pick_best_session()
+            if new_session is None:
+                self.current_session = None
+                return
+            self.current_session = new_session
+            try:
+                self.current_session.add_media_properties_changed(self.on_properties_changed)
+                self.current_session.add_playback_info_changed(self.on_playback_changed)
+                self.current_session.add_timeline_properties_changed(self.on_playback_changed)
+            except Exception:
+                pass
+        except Exception:
+            self.current_session = None
+
+    def on_sessions_changed(self, sender, args):
+        if self.loop and self._is_running:
+            asyncio.run_coroutine_threadsafe(self.update_media_info(force_thumb=True), self.loop)
+
+    def on_properties_changed(self, sender, args):
+        if self.loop and self._is_running:
+            asyncio.run_coroutine_threadsafe(self.update_media_info(force_thumb=True), self.loop)
+
+    def on_playback_changed(self, sender, args):
+        if self.loop and self._is_running:
+            asyncio.run_coroutine_threadsafe(self.update_media_info(force_thumb=False), self.loop)
+
+    async def _read_thumbnail(self, thumb_ref) -> bytes:
+        """StackOverflow-verified non-hanging WinRT stream reader."""
+        if not thumb_ref or self._Buffer is None:
+            return b""
+        stream = None
+        try:
+            stream = await thumb_ref.open_read_async()
+            size = int(getattr(stream, "size", 0) or 0)
+            if size <= 0 or size > 10_000_000:
+                return b""
+            buf = self._Buffer(size)
+            await stream.read_async(buf, size, self._InputStreamOptions.READ_AHEAD)
+            length = int(getattr(buf, "length", 0) or 0)
+            if length <= 0:
+                return b""
+            reader = self._DataReader.from_buffer(buf)
+            try:
+                raw = reader.read_bytes(length)
+                if raw:
+                    return bytes(raw)
+            except Exception:
+                pass
+            return bytes(bytearray(reader.read_byte() for _ in range(length)))
+        except Exception as exc:
+            logger.debug("MediaMonitor thumbnail read failed: %s", exc)
+            return b""
+        finally:
+            if stream is not None:
+                try:
+                    stream.close()
+                except Exception:
+                    pass
+
+    def _compute_live_position(self, timeline, playing: bool) -> tuple[float, float]:
+        if not timeline:
+            return 0.0, 0.0
+        try:
+            pos_base = float(timeline.position.total_seconds())
+            dur = float(timeline.end_time.total_seconds())
+            if playing and timeline.last_updated_time is not None:
+                now_utc = datetime.datetime.now(datetime.timezone.utc)
+                last_upd = timeline.last_updated_time
+                if last_upd.tzinfo is None:
+                    last_upd = last_upd.replace(tzinfo=datetime.timezone.utc)
+                delta = (now_utc - last_upd).total_seconds()
+                if 0.0 <= delta < 86400.0:
+                    pos_base += delta
+            if dur > 0.0:
+                pos_base = max(0.0, min(dur, pos_base))
+            return max(0.0, pos_base), max(0.0, dur)
+        except Exception:
+            return 0.0, 0.0
 
     async def check_lyric_sync(self):
         if not self.current_session or not self.lyrics:
             return
         try:
-            timeline = await self.loop.run_in_executor(None, self.get_safe_timeline)
-            if not timeline:
-                return
-
-            now = datetime.datetime.now(datetime.timezone.utc)
-            last_updated = timeline.last_updated_time
-            pos_base = timeline.position.total_seconds()
-            delta = (now - last_updated).total_seconds()
-            pos_sec = pos_base + delta
-
+            info = self.current_session.get_playback_info()
+            playing = info is not None and int(info.playback_status) == 4
+            timeline = self.current_session.get_timeline_properties()
+            pos_sec, _ = self._compute_live_position(timeline, playing)
             current_line = ""
             for ts, text in self.lyrics:
                 if pos_sec >= ts:
                     current_line = text
                 else:
                     break
-
             if current_line != self.last_lyric_sent:
                 self.last_lyric_sent = current_line
                 self.lyrics_updated.emit(current_line)
         except Exception:
             pass
 
-    def get_safe_timeline(self):
+    async def update_media_info(self, force_thumb: bool = False):
         try:
-            if self.current_session:
-                return self.current_session.get_timeline_properties()
-        except Exception:
-            pass
-        return None
-
-    def subscribe_to_current_session(self):
-        try:
-            new_session = self.manager.get_current_session()
-            if not new_session:
-                sessions = self.manager.get_sessions()
-                if sessions:
-                    new_session = sessions[0]
-
-            if self.current_session and new_session:
-                if getattr(self.current_session, "source_app_user_model_id", None) == getattr(new_session, "source_app_user_model_id", None):
-                    return
-
-            self.current_session = new_session
-            if self.current_session:
-                self.current_session.add_media_properties_changed(self.on_properties_changed)
-                self.current_session.add_playback_info_changed(self.on_playback_changed)
-                try:
-                    self.current_session.add_timeline_properties_changed(self.on_playback_changed)
-                except Exception:
-                    pass
-        except Exception:
-            self.current_session = None
-
-    def on_sessions_changed(self, sender, args):
-        if self.loop and self._is_running:
-            self.subscribe_to_current_session()
-            asyncio.run_coroutine_threadsafe(self.update_media_info(), self.loop)
-
-    def on_properties_changed(self, sender, args):
-        if self.loop and self._is_running:
-            asyncio.run_coroutine_threadsafe(self.update_media_info(), self.loop)
-
-    def on_playback_changed(self, sender, args):
-        if self.loop and self._is_running:
-            asyncio.run_coroutine_threadsafe(self.update_media_info(), self.loop)
-
-    async def update_media_info(self):
-        try:
-            if not self.current_session:
-                self.subscribe_to_current_session()
-                if not self.current_session:
+            best = self._pick_best_session()
+            if best is None:
+                if self.last_state != "Idle":
+                    self.current_session = None
+                    self.current_title = ""
+                    self.current_artist = ""
+                    self.last_state = "Idle"
+                    self.lyrics = []
+                    self._cached_thumb_key = ("", "")
+                    self._cached_thumb_bytes = b""
+                    self.lyrics_list_updated.emit([])
                     self.media_updated.emit("Idle", "", "", "#000000", b"", 0.0, 0.0)
-                    return
-
-            info = await self.loop.run_in_executor(None, self.get_safe_playback_info)
-            if not info:
-                self.current_session = None
-                self.media_updated.emit("Idle", "", "", "#000000", b"", 0.0, 0.0)
                 return
 
-            status = int(info.playback_status)
-            # Status 4 = Playing, 5 = Paused
-            state_str = "Idle"
-            if status == 4:
-                state_str = "Playing"
-            elif status == 5:
-                state_str = "Paused"
-
-            if state_str in ("Playing", "Paused"):
-                props = await self.current_session.try_get_media_properties_async()
-                title = props.title if props and props.title else "Unknown Title"
-                artist = props.artist if props and props.artist else ""
-                accent_color = "#38BDF8"
-                image_data = b""
-
-                if props and props.thumbnail:
-                    try:
-                        from winrt.windows.storage.streams import DataReader
-                        thumb_stream = await props.thumbnail.open_read_async()
-                        reader = DataReader(thumb_stream.get_input_stream_at(0))
-                        await reader.load_async(thumb_stream.size)
-                        buffer = reader.read_buffer(thumb_stream.size)
-                        image_data = bytes(buffer)
-
-                        # Extract dominant color using PIL or native PySide6 fallback
-                        if Image:
-                            try:
-                                image = Image.open(io.BytesIO(image_data))
-                                image = image.resize((32, 32))
-                                colors = image.getcolors(32 * 32)
-                                filtered = [c for c in colors if sum(c[1][:3]) > 60 and sum(c[1][:3]) < 680]
-                                if filtered:
-                                    dominant = max(filtered, key=lambda x: x[0])[1]
-                                    accent_color = f"#{dominant[0]:02x}{dominant[1]:02x}{dominant[2]:02x}"
-                                else:
-                                    avg = image.resize((1, 1)).getpixel((0, 0))
-                                    accent_color = f"#{avg[0]:02x}{avg[1]:02x}{avg[2]:02x}"
-                            except Exception:
-                                pass
-                        else:
-                            try:
-                                qimg = QImage()
-                                if qimg.loadFromData(image_data):
-                                    small = qimg.scaled(1, 1)
-                                    col = QColor(small.pixel(0, 0))
-                                    if col.isValid():
-                                        accent_color = col.name()
-                            except Exception:
-                                pass
-                    except Exception:
-                        pass
-
-                # Timeline
-                position_sec = 0.0
-                duration_sec = 0.0
+            if best is not self.current_session:
+                self.current_session = best
                 try:
-                    timeline = self.current_session.get_timeline_properties()
-                    if timeline:
-                        position_sec = timeline.position.total_seconds()
-                        duration_sec = timeline.end_time.total_seconds()
+                    best.add_media_properties_changed(self.on_properties_changed)
+                    best.add_playback_info_changed(self.on_playback_changed)
+                    best.add_timeline_properties_changed(self.on_playback_changed)
                 except Exception:
                     pass
 
-                if (state_str != self.last_state or title != self.current_title or artist != self.current_artist):
-                    self.current_title = title
-                    self.current_artist = artist
-                    self.last_state = state_str
-                    self.lyrics = []
-                    self.last_lyric_sent = ""
-                    self.lyrics_updated.emit("")
-                    if title and title != "Unknown Title":
-                        asyncio.create_task(self.fetch_lyrics(artist, title))
+            info = best.get_playback_info()
+            status = int(info.playback_status) if info else -1
+            state_str = "Playing" if status == 4 else ("Paused" if status == 5 else "Idle")
 
-                self.media_updated.emit(state_str, title, artist, accent_color, image_data, position_sec, duration_sec)
-            else:
+            if state_str not in ("Playing", "Paused"):
                 if self.last_state != "Idle":
                     self.current_title = ""
                     self.current_artist = ""
                     self.last_state = "Idle"
                     self.lyrics = []
+                    self.lyrics_list_updated.emit([])
                     self.media_updated.emit("Idle", "", "", "#000000", b"", 0.0, 0.0)
-        except Exception:
-            self.current_session = None
+                return
 
-    def get_safe_playback_info(self):
-        try:
-            if self.current_session:
-                return self.current_session.get_playback_info()
-        except Exception:
-            pass
-        return None
+            props = await best.try_get_media_properties_async()
+            title = (props.title or "").strip() if props else ""
+            artist = (props.artist or "").strip() if props else ""
+            if not title:
+                title = "Playing Media"
+
+            key = (title, artist)
+            track_changed = (title != self.current_title) or (artist != self.current_artist)
+
+            # Read thumbnail only on track change, missing cache, or forced property update
+            if force_thumb or track_changed or key != self._cached_thumb_key or not self._cached_thumb_bytes:
+                raw_thumb = await self._read_thumbnail(props.thumbnail if props else None)
+                if raw_thumb:
+                    self._cached_thumb_key = key
+                    self._cached_thumb_bytes = raw_thumb
+                    self._cached_accent = _extract_accent(raw_thumb)
+                elif track_changed:
+                    self._cached_thumb_key = key
+                    self._cached_thumb_bytes = b""
+                    self._cached_accent = "#38BDF8"
+
+            timeline = best.get_timeline_properties()
+            position_sec, duration_sec = self._compute_live_position(timeline, state_str == "Playing")
+
+            if track_changed:
+                self.current_title = title
+                self.current_artist = artist
+                self.lyrics = []
+                self.last_lyric_sent = ""
+                self.lyrics_updated.emit("")
+                self.lyrics_list_updated.emit([])
+                if title and title != "Playing Media":
+                    asyncio.create_task(self.fetch_lyrics(artist, title))
+
+            self.last_state = state_str
+            self.media_updated.emit(
+                state_str,
+                title,
+                artist,
+                self._cached_accent,
+                self._cached_thumb_bytes,
+                position_sec,
+                duration_sec,
+            )
+        except Exception as exc:
+            logger.debug("MediaMonitor update_media_info error: %s", exc)
 
     async def fetch_lyrics(self, artist: str, title: str):
         if not title:
             return
+        req_key = (artist, title)
 
         def clean_youtube_meta(raw_artist: str, raw_title: str) -> list[tuple[str, str]]:
             a = re.sub(r"\s*-\s*Topic$", "", raw_artist or "", flags=re.IGNORECASE).strip()
             a = re.sub(r"\b(VEVO|Official)\b", "", a, flags=re.IGNORECASE).strip()
             t = re.sub(r"\(.*?\)|\[.*?\]|\{.*?\}", "", raw_title or "").strip()
             t = re.sub(r"\s*\|\s*.*$", "", t).strip()
-            t = re.sub(r"\s*(official\s*(music\s*)?video|lyric\s*video|lyrics|audio|hd|4k|mv|full\s*song)\s*$", "", t, flags=re.IGNORECASE).strip()
+            t = re.sub(
+                r"\s*(official\s*(music\s*)?video|lyric\s*video|lyrics|audio|hd|4k|mv|full\s*song)\s*$",
+                "",
+                t,
+                flags=re.IGNORECASE,
+            ).strip()
             t = re.sub(r"\s+(ft\.?|feat\.?|featuring)\s+.*$", "", t, flags=re.IGNORECASE).strip()
 
             candidates: list[tuple[str, str]] = []
-            # If YouTube title has "Artist - Track", try that split first
             for sep in (" - ", " – ", " — "):
                 if sep in t:
                     left, right = t.split(sep, 1)
@@ -268,7 +400,7 @@ class MediaMonitor(QThread):
             return candidates
 
         def _http_json(url: str):
-            req = urllib.request.Request(url, headers={"User-Agent": "DigitalWellbeing/4.5.0"})
+            req = urllib.request.Request(url, headers={"User-Agent": "DigitalWellbeing/4.5.1"})
             with urllib.request.urlopen(req, timeout=5) as resp:
                 if resp.status == 200:
                     return json.loads(resp.read().decode("utf-8"))
@@ -276,7 +408,6 @@ class MediaMonitor(QThread):
 
         def do_fetch():
             candidates = clean_youtube_meta(artist, title)
-            # 1. Exact lookup on lrclib.net
             for cand_a, cand_t in candidates:
                 if not cand_a or not cand_t:
                     continue
@@ -290,7 +421,6 @@ class MediaMonitor(QThread):
                 except Exception:
                     continue
 
-            # 2. Fallback search endpoint (handles YouTube channels & messy titles)
             for cand_a, cand_t in candidates:
                 q = f"{cand_a} {cand_t}".strip()
                 if not q:
@@ -305,7 +435,6 @@ class MediaMonitor(QThread):
                                 parsed = self.parse_lrc(lrc)
                                 if parsed:
                                     return parsed
-                        # Plain lyrics fallback evenly spaced
                         for item in results:
                             plain = item.get("plainLyrics") if isinstance(item, dict) else None
                             if plain:
@@ -317,7 +446,8 @@ class MediaMonitor(QThread):
             return []
 
         lyrics_result = await self.loop.run_in_executor(None, do_fetch)
-        if lyrics_result:
+        # Only emit if this track is still active
+        if lyrics_result and (self.current_artist, self.current_title) == req_key:
             self.lyrics = lyrics_result
             self.lyrics_list_updated.emit(lyrics_result)
 
@@ -330,9 +460,10 @@ class MediaMonitor(QThread):
                 mins = float(m.group(1))
                 secs = float(m.group(2))
                 txt = m.group(3).strip()
-                parsed.append((mins * 60 + secs, txt))
+                if txt:
+                    parsed.append((mins * 60 + secs, txt))
         return sorted(parsed, key=lambda x: x[0])
 
     def stop(self):
         self._is_running = False
-        self.wait(500)
+        self.wait(800)

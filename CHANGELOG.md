@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.5.2] — 2026-12-24
+
+### Added
+- **Dynamic Notch Weather Page** (`ui/dynamic_island/weather_monitor.py`, `ui/widgets/notch/pages.py`, `ui/widgets/notch/island.py`):
+  - Added a dedicated **Weather** tab inside the Dynamic Notch with current temperature, feels like, humidity, wind speed, custom monochrome vector weather glyphs, and a 5-hour forecast strip.
+  - Powered by free, no-key APIs (**Open-Meteo** for weather & geocoding; `ipwho.is` / `get.geojs.io` for one-click location detection).
+  - Remembers user-chosen location or city in `SettingsManager` and refreshes automatically every 30 minutes.
+
+### Fixed
+- **YouTube / Browser GSMTC Media Sync** (`ui/dynamic_island/media_monitor.py`):
+  - Scans all active GSMTC sessions and prioritizes actively playing tabs (`status == 4`) instead of relying on stale `get_current_session()`.
+  - Added a `1.0s` polling fallback for Chromium YouTube SPAs that skip property-change callbacks.
+  - Replaced `DataReader.read_buffer()` with the reliable `Buffer` + `InputStreamOptions.READ_AHEAD` + `DataReader.from_buffer()` thumbnail reader with per-track caching.
+  - Added live UTC drift correction for smooth, accurate playback position and synced lyrics.
+  - Added transparent `winrt` / `winsdk` import fallback and stale-fetch race protection.
+
 ## [4.5.1] — 2026-12-24
 
 ### Fixed

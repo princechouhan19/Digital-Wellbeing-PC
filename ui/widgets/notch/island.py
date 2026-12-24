@@ -35,7 +35,7 @@ from core.logger import logger
 from database.repository import Repository
 from protection.focus_manager import FocusManager
 from settings.manager import SettingsManager
-from ui.dynamic_island import MediaMonitor, NotificationMonitor
+from ui.dynamic_island import MediaMonitor, NotificationMonitor, WeatherMonitor
 from ui.widgets.notch.look import GREEN, ORANGE, RED, Theme, color_alpha, paint_rim, vivid_color
 from ui.widgets.notch.mascot import COLORS as MASCOT_COLORS
 from ui.widgets.notch.mascot import SHAPE_IDS as MASCOT_SHAPES
@@ -55,6 +55,7 @@ from ui.widgets.notch.pages import (
     paint_reminders,
     paint_shelf,
     paint_timer,
+    paint_weather,
 )
 from ui.widgets.notch.physics import (
     Curve,
@@ -232,6 +233,22 @@ class AmbientNotch(QWidget):
                 self._notif_mon.start()
         except Exception as exc:
             logger.debug("NotificationMonitor init skipped: %s", exc)
+
+        # WeatherMonitor (restores saved location if user previously allowed it)
+        self._weather_mon = None
+        try:
+            saved_city = self._sm.get_str("weather_city", "")
+            saved_lat = float(self._sm.get_str("weather_lat", "0") or 0.0)
+            saved_lon = float(self._sm.get_str("weather_lon", "0") or 0.0)
+            self._weather_mon = WeatherMonitor(city=saved_city, lat=saved_lat, lon=saved_lon, parent=self)
+            self._weather_mon.weather_updated.connect(self._on_weather_updated)
+            if saved_lat != 0.0 or saved_lon != 0.0:
+                self.state.weather_enabled = True
+                self.state.weather_loading = True
+                self.state.weather_city = saved_city
+            self._weather_mon.start()
+        except Exception as exc:
+            logger.debug("WeatherMonitor init skipped: %s", exc)
 
         self._position_top_center()
         self.sync_active_task()
@@ -524,6 +541,8 @@ class AmbientNotch(QWidget):
                 paint_calendar(painter, page_r, self.state, self._theme, hits)
             elif tab == "apps":
                 paint_apps(painter, page_r, self.state, self._theme, hits)
+            elif tab == "weather":
+                paint_weather(painter, page_r, self.state, self._theme, hits)
             elif tab == "devices":
                 paint_devices(painter, page_r, self.state, self._theme, hits)
 
@@ -590,10 +609,10 @@ class AmbientNotch(QWidget):
         delta = event.angleDelta().y()
         if delta == 0:
             return
-        tab_ids = [t[0] for t in (
-            ("music",), ("notifications",), ("timer",), ("reminders",),
-            ("shelf",), ("calendar",), ("apps",), ("devices",),
-        )]
+        tab_ids = [
+            "music", "notifications", "timer", "reminders",
+            "shelf", "calendar", "apps", "weather", "devices",
+        ]
         idx = tab_ids.index(self.state.tab) if self.state.tab in tab_ids else 0
         nxt = (idx - 1) if delta > 0 else (idx + 1)
         self._set_tab(tab_ids[nxt % len(tab_ids)])
@@ -769,6 +788,12 @@ class AmbientNotch(QWidget):
             self.update()
         elif action == "alert_click":
             self._open_island()
+        elif action == "weather_allow_loc":
+            self._detect_weather_location()
+        elif action == "weather_set_city":
+            city, ok = QInputDialog.getText(self, "Weather City", "Enter city name:")
+            if ok and city.strip():
+                self._set_weather_city(city.strip())
 
     # ── Context Menu ─────────────────────────────────────────────────────────
 
@@ -1061,7 +1086,80 @@ class AmbientNotch(QWidget):
     def _evaluate_smart_mode(self) -> None:
         self.update()
 
+    def _on_weather_updated(self, data: dict) -> None:
+        if not isinstance(data, dict):
+            return
+        self.state.weather_enabled = True
+        self.state.weather_loading = False
+        self.state.weather_error = ""
+        self.state.weather_city = str(data.get("city", ""))
+        self.state.weather_temp = str(data.get("temp", "--°"))
+        self.state.weather_feels = str(data.get("feels_like", "--°"))
+        self.state.weather_humidity = str(data.get("humidity", "--%"))
+        self.state.weather_wind = str(data.get("wind", "--"))
+        self.state.weather_desc = str(data.get("desc", ""))
+        self.state.weather_kind = str(data.get("kind", "cloud"))
+        self.state.weather_hourly = list(data.get("hourly") or [])
+        self.update()
+
+    def _detect_weather_location(self) -> None:
+        import threading
+        self.state.weather_loading = True
+        self.state.weather_enabled = True
+        self.state.weather_error = ""
+        self.update()
+
+        def worker():
+            if self._weather_mon is None:
+                return
+            ok, city, lat, lon = self._weather_mon.auto_detect_location()
+            if ok:
+                self._sm.set_str("weather_city", city)
+                self._sm.set_str("weather_lat", str(lat))
+                self._sm.set_str("weather_lon", str(lon))
+                data = self._weather_mon.fetch_now()
+                if data:
+                    self._weather_mon.weather_updated.emit(data)
+            else:
+                self.state.weather_enabled = False
+                self.state.weather_loading = False
+                self.state.weather_error = city
+                self.update()
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _set_weather_city(self, city_name: str) -> None:
+        import threading
+        self.state.weather_loading = True
+        self.state.weather_enabled = True
+        self.state.weather_error = ""
+        self.update()
+
+        def worker():
+            if self._weather_mon is None:
+                return
+            ok, city, lat, lon = self._weather_mon.set_location(city_name)
+            if ok:
+                self._sm.set_str("weather_city", city)
+                self._sm.set_str("weather_lat", str(lat))
+                self._sm.set_str("weather_lon", str(lon))
+                data = self._weather_mon.fetch_now()
+                if data:
+                    self._weather_mon.weather_updated.emit(data)
+            else:
+                self.state.weather_enabled = False
+                self.state.weather_loading = False
+                self.state.weather_error = city
+                self.update()
+
+        threading.Thread(target=worker, daemon=True).start()
+
     def closeEvent(self, event) -> None:
         self._frame_timer.stop()
         self._poll_timer.stop()
+        if self._weather_mon is not None:
+            try:
+                self._weather_mon.stop()
+            except Exception:
+                pass
         super().closeEvent(event)

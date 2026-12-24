@@ -165,6 +165,19 @@ class NotchState:
     # Devices / battery
     devices: List[dict] = field(default_factory=list)
 
+    # Weather
+    weather_enabled: bool = False
+    weather_loading: bool = False
+    weather_city: str = ""
+    weather_temp: str = "--°"
+    weather_feels: str = "--°"
+    weather_humidity: str = "--%"
+    weather_wind: str = "--"
+    weather_desc: str = ""
+    weather_kind: str = "sun"
+    weather_hourly: List[dict] = field(default_factory=list)
+    weather_error: str = ""
+
     # Power
     battery_pct: int = 100
     battery_charging: bool = False
@@ -187,6 +200,7 @@ TABS: List[Tuple[str, str, str, str]] = [
     ("shelf", "Shelf", "isle-shelf", "isle-shelf-fill"),
     ("calendar", "Calendar", "isle-calendar", "isle-calendar-fill"),
     ("apps", "Apps", "isle-apps", "isle-apps-fill"),
+    ("weather", "Weather", "isle-globe", "isle-globe"),
     ("devices", "Devices", "isle-headphones-symbolic", "isle-headphones-symbolic"),
 ]
 
@@ -1369,3 +1383,131 @@ def paint_devices(
         painter.drawText(QRectF(cr.right() - 50.0, cr.top(), 38.0, 44.0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, f"{lvl}%")
         painter.restore()
         y += 49.0
+
+
+# ── Page 9: Weather ──────────────────────────────────────────────────────────
+
+def _draw_weather_glyph(painter: QPainter, kind: str, cx: float, cy: float, size: float, color: QColor) -> None:
+    """Minimal crisp monochrome weather icon drawn in QPainter."""
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    r = size * 0.28
+    pen = QPen(color, max(1.4, size * 0.075), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+    if kind == "sun":
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawEllipse(QPointF(cx, cy), r, r)
+        for i in range(8):
+            a = i * math.pi * 0.25
+            painter.drawLine(
+                QPointF(cx + math.cos(a) * r * 1.45, cy + math.sin(a) * r * 1.45),
+                QPointF(cx + math.cos(a) * r * 1.95, cy + math.sin(a) * r * 1.95),
+            )
+    elif kind == "partly":
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawEllipse(QPointF(cx - r * 0.55, cy - r * 0.5), r * 0.72, r * 0.72)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(color)
+        painter.drawRoundedRect(QRectF(cx - r * 1.1, cy - r * 0.15, r * 2.4, r * 1.15), r * 0.55, r * 0.55)
+    elif kind in ("rain", "storm"):
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(color)
+        painter.drawRoundedRect(QRectF(cx - r * 1.25, cy - r * 0.9, r * 2.5, r * 1.15), r * 0.55, r * 0.55)
+        painter.setPen(pen)
+        col = ACCENT if kind == "rain" else ORANGE
+        painter.setPen(QPen(col, max(1.4, size * 0.07), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        for ox in (-0.55, 0.0, 0.55):
+            painter.drawLine(QPointF(cx + ox * r, cy + r * 0.55), QPointF(cx + (ox - 0.18) * r, cy + r * 1.15))
+    elif kind == "snow":
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(color)
+        painter.drawRoundedRect(QRectF(cx - r * 1.25, cy - r * 0.9, r * 2.5, r * 1.15), r * 0.55, r * 0.55)
+        for ox in (-0.55, 0.0, 0.55):
+            painter.drawEllipse(QPointF(cx + ox * r, cy + r * 0.85), r * 0.18, r * 0.18)
+    else:
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(color)
+        painter.drawRoundedRect(QRectF(cx - r * 1.3, cy - r * 0.45, r * 2.6, r * 1.15), r * 0.55, r * 0.55)
+        painter.drawEllipse(QPointF(cx - r * 0.25, cy - r * 0.45), r * 0.72, r * 0.72)
+    painter.restore()
+
+
+def paint_weather(
+    painter: QPainter,
+    area: QRectF,
+    state: NotchState,
+    theme: Theme,
+    hits: List[HitZone],
+) -> None:
+    cy = area.center().y()
+    # Location permission / empty prompt
+    if not state.weather_enabled and not state.weather_loading:
+        painter.save()
+        _draw_weather_glyph(painter, "partly", area.center().x(), area.top() + 34.0, 38.0, white_alpha(0.85))
+        painter.setFont(qfont(14.0, 600))
+        painter.setPen(QColor(255, 255, 255))
+        painter.drawText(QRectF(area.left(), area.top() + 58.0, area.width(), 20.0), Qt.AlignmentFlag.AlignCenter, "Enable live weather for your location")
+        painter.setFont(qfont(12.0, 400))
+        painter.setPen(white_alpha(theme.hint_alpha))
+        sub = state.weather_error or "Allow location access or pick a city manually"
+        painter.drawText(QRectF(area.left(), area.top() + 78.0, area.width(), 18.0), Qt.AlignmentFlag.AlignCenter, sub)
+        painter.restore()
+
+        allow_r = QRectF(area.center().x() - 146.0, area.top() + 104.0, 146.0, 28.0)
+        city_r = QRectF(area.center().x() + 8.0, area.top() + 104.0, 134.0, 28.0)
+        _draw_pill_btn(painter, allow_r, "Use My Location", theme, _hover_in(state, allow_r), bg=ACCENT, fg=QColor(0, 0, 0))
+        _draw_pill_btn(painter, city_r, "Choose City…", theme, _hover_in(state, city_r))
+        hits.append(HitZone(allow_r, "weather_allow_loc", None))
+        hits.append(HitZone(city_r, "weather_set_city", None))
+        return
+
+    if state.weather_loading and state.weather_temp == "--°":
+        painter.save()
+        painter.setFont(qfont(13.5, 500))
+        painter.setPen(white_alpha(0.75))
+        painter.drawText(area, Qt.AlignmentFlag.AlignCenter, "Fetching current weather…")
+        painter.restore()
+        return
+
+    # Left: Current weather hero
+    _draw_weather_glyph(painter, state.weather_kind, area.left() + 30.0, cy - 8.0, 46.0, QColor(255, 255, 255))
+    painter.save()
+    painter.setFont(qfont(36.0, 600, -0.5))
+    painter.setPen(QColor(255, 255, 255))
+    painter.drawText(QRectF(area.left() + 66.0, cy - 38.0, 96.0, 42.0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, state.weather_temp)
+
+    painter.setFont(qfont(13.5, 600))
+    painter.setPen(white_alpha(0.95))
+    painter.drawText(QRectF(area.left() + 68.0, cy + 4.0, 180.0, 18.0), Qt.AlignmentFlag.AlignVCenter, _elide(painter, state.weather_city or "Current Location", 180.0))
+    painter.setFont(qfont(11.5, 400))
+    painter.setPen(white_alpha(theme.subtitle_alpha))
+    painter.drawText(QRectF(area.left() + 68.0, cy + 22.0, 210.0, 16.0), Qt.AlignmentFlag.AlignVCenter, f"{state.weather_desc} · Feels {state.weather_feels}")
+    painter.drawText(QRectF(area.left() + 68.0, cy + 38.0, 210.0, 16.0), Qt.AlignmentFlag.AlignVCenter, f"Humidity {state.weather_humidity} · Wind {state.weather_wind}")
+    painter.restore()
+
+    # Top-right actions: Change city + Refresh
+    chg_r = QRectF(area.right() - 88.0, area.top() + 4.0, 88.0, 22.0)
+    _draw_pill_btn(painter, chg_r, "Change City", theme, _hover_in(state, chg_r), font_size=10.5)
+    hits.append(HitZone(chg_r, "weather_set_city", None))
+
+    # Right: 5-hour forecast strip
+    hourly = state.weather_hourly[:5]
+    if hourly:
+        strip_w = 270.0
+        sx = area.right() - strip_w
+        card_w = (strip_w - 16.0) / 5.0
+        for i, h in enumerate(hourly):
+            cr = QRectF(sx + i * (card_w + 4.0), cy - 18.0, card_w, 64.0)
+            painter.save()
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(theme.row_bg)
+            painter.drawRoundedRect(cr, 10.0, 10.0)
+            painter.setFont(qfont(10.0, 500))
+            painter.setPen(white_alpha(0.58))
+            painter.drawText(QRectF(cr.left(), cr.top() + 6.0, cr.width(), 14.0), Qt.AlignmentFlag.AlignCenter, str(h.get("time", "")))
+            _draw_weather_glyph(painter, str(h.get("kind", "cloud")), cr.center().x(), cr.center().y() + 1.0, 18.0, white_alpha(0.92))
+            painter.setFont(qfont(11.5, 600))
+            painter.setPen(QColor(255, 255, 255))
+            painter.drawText(QRectF(cr.left(), cr.bottom() - 19.0, cr.width(), 15.0), Qt.AlignmentFlag.AlignCenter, str(h.get("temp", "")))
+            painter.restore()
