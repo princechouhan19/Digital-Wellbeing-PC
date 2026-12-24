@@ -935,6 +935,9 @@ class AmbientNotch(QWidget):
         self.state.track_pos = max(0.0, float(pos_sec or 0.0))
         self.state.track_dur = max(0.0, float(dur_sec or 0.0))
         if new_track:
+            # A new source can report its metadata before its thumbnail is
+            # readable. Never leave the previous song's artwork attached.
+            self.state.track_art = None
             self.state.lyrics_lines = []
 
         if thumb_bytes and isinstance(thumb_bytes, (bytes, bytearray)):

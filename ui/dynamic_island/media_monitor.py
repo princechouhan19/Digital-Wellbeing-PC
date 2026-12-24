@@ -149,11 +149,7 @@ class MediaMonitor(QThread):
             await asyncio.sleep(0.10)
 
     def _pick_best_session(self):
-        """Prefer Windows' current session, then the freshest active session.
-
-        Enumerated GSMTC sessions have no guaranteed ordering. Choosing the first
-        Playing entry can keep a stale browser tab selected after a track switch.
-        """
+        """Keep one active session stable and switch on newer playback activity."""
         if not self.manager:
             return None
         try:
@@ -183,18 +179,42 @@ class MediaMonitor(QThread):
                 stamp = 0.0
             ranked.append((st, stamp, s))
 
-        # GSMTC's current session is Windows' best signal for the foreground
-        # media source. Respect its stopped state too, so closed/navigated tabs
-        # cannot be resurrected from a leftover enumerated session.
+        def session_status(session):
+            try:
+                info = session.get_playback_info()
+                return int(info.playback_status) if info else -1
+            except Exception:
+                return -1
+
+        def session_stamp(session):
+            try:
+                updated = session.get_timeline_properties().last_updated_time
+                if updated is None:
+                    return 0.0
+                if updated.tzinfo is None:
+                    updated = updated.replace(tzinfo=datetime.timezone.utc)
+                return updated.timestamp()
+            except Exception:
+                return 0.0
+
         try:
             cur = self.manager.get_current_session()
-            if cur is not None:
-                cur_status = int(cur.get_playback_info().playback_status)
-                if cur_status in (4, 5):
-                    return cur
-                return None
         except Exception:
-            pass
+            cur = None
+
+        # Keep the selected session while it remains Playing. GSMTC can report
+        # more than one browser/player as Playing, and its current-session
+        # pointer may alternate during polling. Switch only when Windows points
+        # to a different Playing session whose timeline was updated later.
+        selected_status = session_status(self.current_session) if self.current_session is not None else -1
+        if selected_status == 4:
+            if cur is not None and cur is not self.current_session and session_status(cur) == 4:
+                if session_stamp(cur) > session_stamp(self.current_session) + 0.5:
+                    return cur
+            return self.current_session
+
+        if cur is not None and session_status(cur) in (4, 5):
+            return cur
 
         playing = [entry for entry in ranked if entry[0] == 4]
         if playing:
@@ -320,7 +340,8 @@ class MediaMonitor(QThread):
                     self.media_updated.emit("Idle", "", "", "#000000", b"", 0.0, 0.0)
                 return
 
-            if best is not self.current_session:
+            session_changed = best is not self.current_session
+            if session_changed:
                 self.current_session = best
                 try:
                     best.add_media_properties_changed(self.on_properties_changed)
@@ -350,7 +371,7 @@ class MediaMonitor(QThread):
                 title = "Playing Media"
 
             key = (title, artist)
-            track_changed = (title != self.current_title) or (artist != self.current_artist)
+            track_changed = session_changed or (title != self.current_title) or (artist != self.current_artist)
 
             # Read thumbnail only on track change, missing cache, or forced property update
             if force_thumb or track_changed or key != self._cached_thumb_key or not self._cached_thumb_bytes:
@@ -437,10 +458,16 @@ class MediaMonitor(QThread):
                 try:
                     params = urllib.parse.urlencode({"artist_name": cand_a, "track_name": cand_t})
                     data = _http_json(f"https://lrclib.net/api/get?{params}")
-                    if isinstance(data, dict) and data.get("syncedLyrics"):
-                        parsed = self.parse_lrc(data["syncedLyrics"])
-                        if parsed:
-                            return parsed
+                    if isinstance(data, dict):
+                        if data.get("syncedLyrics"):
+                            parsed = self.parse_lrc(data["syncedLyrics"])
+                            if parsed:
+                                return parsed
+                        plain = data.get("plainLyrics")
+                        if plain:
+                            lines = [ln.strip() for ln in plain.splitlines() if ln.strip()]
+                            if lines:
+                                return [(float(i * 4.0), ln) for i, ln in enumerate(lines[:80])]
                 except Exception:
                     continue
 
@@ -478,13 +505,11 @@ class MediaMonitor(QThread):
     def parse_lrc(lrc_text: str) -> list[tuple[float, str]]:
         parsed = []
         for line in lrc_text.splitlines():
-            m = re.match(r"\[(\d+):(\d+(?:\.\d+)?)\](.*)", line)
-            if m:
-                mins = float(m.group(1))
-                secs = float(m.group(2))
-                txt = m.group(3).strip()
-                if txt:
-                    parsed.append((mins * 60 + secs, txt))
+            stamps = re.findall(r"\[(\d+):(\d+(?:\.\d+)?)\]", line)
+            txt = re.sub(r"\[\d+:\d+(?:\.\d+)?\]", "", line).strip()
+            if txt:
+                for mins, secs in stamps:
+                    parsed.append((float(mins) * 60 + float(secs), txt))
         return sorted(parsed, key=lambda x: x[0])
 
     def stop(self):

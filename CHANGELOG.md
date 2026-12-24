@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.5.6] — 2026-12-24
+
+### Fixed
+- **Media Session Oscillation & Multi-Timestamp LRC** (`ui/dynamic_island/media_monitor.py`):
+  - Keeps the currently playing session locked while it reports `Playing`, switching only when Windows reports newer playback activity from another session so old and new tracks never alternate every second.
+  - Improved LRC parsing for lines with multiple timestamps while preserving plain-lyrics fallback via LRCLIB.
+
 ## [4.5.5] — 2026-12-24
 
 ### Fixed
