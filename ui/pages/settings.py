@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
     QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMessageBox,
     QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
     QListWidget, QListWidgetItem, QStackedWidget, QSizePolicy, QLineEdit,
-    QProgressBar, QCheckBox, QInputDialog, QLayout
+    QProgressBar, QCheckBox, QInputDialog, QLayout, QTextEdit
 )
 
 from core.logger import logger
@@ -891,6 +891,22 @@ class SettingsPage(QWidget):
         self._upd_progress_col.addWidget(self._upd_progress_bar)
         upd_card_l.addLayout(self._upd_progress_col)
 
+        # What's New release notes container (shown only when an update is available)
+        self._upd_notes_title = QLabel("What's New")
+        self._upd_notes_title.setStyleSheet("font-size: 12px; font-weight: 700; color: #0A84FF; margin-top: 6px;")
+        self._upd_notes_title.setVisible(False)
+        upd_card_l.addWidget(self._upd_notes_title)
+
+        self._upd_notes_box = QTextEdit()
+        self._upd_notes_box.setReadOnly(True)
+        self._upd_notes_box.setMaximumHeight(140)
+        self._upd_notes_box.setStyleSheet(
+            "QTextEdit { background: rgba(10, 132, 255, 0.06); border: 1px solid rgba(10, 132, 255, 0.22); "
+            "border-radius: 10px; padding: 10px 12px; font-size: 12px; }"
+        )
+        self._upd_notes_box.setVisible(False)
+        upd_card_l.addWidget(self._upd_notes_box)
+
         # Buttons Row
         btn_row = QHBoxLayout()
         btn_row.setSpacing(10)
@@ -1295,6 +1311,14 @@ class SettingsPage(QWidget):
         self._notch_mascot_cb.toggled.connect(lambda v: self._apply_notch_pref("notch_show_mascot", v, "bool"))
         layout.addWidget(row)
 
+        self._notch_24h_cb, row = self._create_toggle_row(
+            "Use 24-Hour Clock",
+            "Show time as 21:05 instead of 9:05 PM inside the Dynamic Notch."
+        )
+        self._notch_24h_cb.setChecked(self._sm.get_bool("notch_clock_24h", True))
+        self._notch_24h_cb.toggled.connect(lambda v: self._apply_notch_pref("notch_clock_24h", v, "bool"))
+        layout.addWidget(row)
+
         from ui.widgets.notch.mascot import COLORS as _MASCOT_COLORS, SHAPE_IDS as _MASCOT_SHAPES
         m_row = QFrame()
         m_row.setStyleSheet("QFrame { background: transparent; border: none; }")
@@ -1335,6 +1359,33 @@ class SettingsPage(QWidget):
         m_lay.addWidget(self._notch_color_combo)
         m_lay.addStretch()
         layout.addWidget(m_row)
+
+        # Weather City Dropdown inside Settings (fixes ISP gateway showing Delhi instead of Rajasthan)
+        from ui.dynamic_island.weather_monitor import PRESET_CITIES as _PRESET_CITIES
+        w_row = QFrame()
+        w_row.setStyleSheet("QFrame { background: transparent; border: none; }")
+        w_lay = QHBoxLayout(w_row)
+        w_lay.setContentsMargins(0, 6, 0, 6)
+        w_lay.setSpacing(12)
+
+        w_lbl = QLabel("Notch Weather City")
+        w_lbl.setStyleSheet("font-size: 13px; font-weight: 500;")
+        self._notch_weather_combo = QComboBox()
+        self._notch_weather_combo.setMinimumWidth(210)
+        self._notch_weather_combo.addItem("Select a city…", None)
+        for label, lat, lon in _PRESET_CITIES:
+            self._notch_weather_combo.addItem(label, (label, lat, lon))
+        cur_wcity = self._sm.get_str("weather_city", "")
+        if cur_wcity:
+            w_idx = self._notch_weather_combo.findText(cur_wcity)
+            if w_idx >= 0:
+                self._notch_weather_combo.setCurrentIndex(w_idx)
+        self._notch_weather_combo.currentIndexChanged.connect(self._on_weather_city_selected)
+
+        w_lay.addWidget(w_lbl)
+        w_lay.addWidget(self._notch_weather_combo)
+        w_lay.addStretch()
+        layout.addWidget(w_row)
 
         # ── Coming soon ──────────────────────────────────────────────────────
         layout.addWidget(self._create_section_title("Scheduling"))
@@ -2031,6 +2082,24 @@ class SettingsPage(QWidget):
         if notch is not None and hasattr(notch, "apply_notch_settings"):
             notch.apply_notch_settings()
 
+    def _on_weather_city_selected(self, _idx: int) -> None:
+        data = self._notch_weather_combo.currentData()
+        if not data:
+            return
+        label, lat, lon = data
+        self._sm.set_str("weather_city", str(label))
+        self._sm.set_str("weather_lat", str(lat))
+        self._sm.set_str("weather_lon", str(lon))
+        main_win = self.window()
+        notch = getattr(main_win, "_ambient_notch", None) if main_win else None
+        if notch is not None and hasattr(notch, "_weather_mon") and notch._weather_mon is not None:
+            notch.state.weather_enabled = True
+            notch.state.weather_loading = True
+            notch.state.weather_city = str(label)
+            notch.state.weather_error = ""
+            notch._weather_mon.set_coords(str(label), float(lat), float(lon))
+            notch.update()
+
     def _on_export_csv(self) -> None:
         days = self._export_range_combo.currentData()
         end = date.today()
@@ -2209,8 +2278,12 @@ class SettingsPage(QWidget):
         self._update_later_btn.setVisible(False)
         self._upd_progress_lbl.setVisible(False)
         self._upd_progress_bar.setVisible(False)
+        if hasattr(self, "_upd_notes_title"):
+            self._upd_notes_title.setVisible(False)
+        if hasattr(self, "_upd_notes_box"):
+            self._upd_notes_box.setVisible(False)
 
-    def set_update_available(self, version: str) -> None:
+    def set_update_available(self, version: str, notes: str = "") -> None:
         clean_ver = str(version).lstrip("vV")
         self._upd_status_lbl.setText(f"Digital Wellbeing {clean_ver} is available")
         self._upd_status_lbl.setStyleSheet("font-size: 14px; font-weight: 700; color: #0A84FF;")
@@ -2221,6 +2294,18 @@ class SettingsPage(QWidget):
         self._update_later_btn.setEnabled(True)
         self._upd_progress_lbl.setVisible(False)
         self._upd_progress_bar.setVisible(False)
+        clean_notes = (notes or "").strip()
+        if hasattr(self, "_upd_notes_title") and hasattr(self, "_upd_notes_box"):
+            if clean_notes:
+                self._upd_notes_title.setText(f"What's New in v{clean_ver}")
+                self._upd_notes_title.setVisible(True)
+                self._upd_notes_box.setPlainText(clean_notes)
+                self._upd_notes_box.setVisible(True)
+            else:
+                self._upd_notes_title.setVisible(True)
+                self._upd_notes_title.setText(f"What's New in v{clean_ver}")
+                self._upd_notes_box.setPlainText("Bug fixes, performance improvements, and visual polish.")
+                self._upd_notes_box.setVisible(True)
 
     def set_update_error(self, message: str = "Couldn't check for updates right now.") -> None:
         self._upd_status_lbl.setText("Couldn't check for updates right now.")

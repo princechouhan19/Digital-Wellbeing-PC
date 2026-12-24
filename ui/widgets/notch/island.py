@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import List, Optional
 
 import psutil
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import (
     QColor,
     QCursor,
@@ -160,6 +160,7 @@ class AmbientNotch(QWidget):
 
         # Companion mascot (100% procedural from isle's bot.rs)
         self.state.show_mascot = self._sm.get_bool("notch_show_mascot", True)
+        self.state.use_24h = self._sm.get_bool("notch_clock_24h", True)
         mascot_shape = self._sm.get_str("notch_mascot_shape", "cloud") if hasattr(self._sm, "get_str") else "cloud"
         mascot_color = self._sm.get_str("notch_mascot_color", "cloud") if hasattr(self._sm, "get_str") else "cloud"
         self._mascot = BotMascot(shape_id=mascot_shape or "cloud", color_id=mascot_color or "cloud")
@@ -896,87 +897,67 @@ class AmbientNotch(QWidget):
         self._sync_targets()
         self.update()
 
+    @Slot(list)
     def _on_lyrics_list_updated(self, lines: list) -> None:
         self.state.lyrics_lines = [(float(ts), str(txt)) for ts, txt in (lines or [])]
         if self.state.tab == "music" and self.state.lyrics_open:
             self.update()
 
-    def _on_media_updated(self, *args) -> None:
-        if not args:
-            return
-        # Handle MediaMonitor 7-tuple: (status, title, artist, accent_hex, thumb_bytes, pos_sec, dur_sec)
-        if len(args) >= 7 and isinstance(args[0], str):
-            status, title, artist, accent_hex, thumb_bytes, pos_sec, dur_sec = args[:7]
-            playing = status == "Playing"
-            idle = status == "Idle"
-            if idle:
-                self.state.track_playing = False
-                self.state.track_title = ""
-                self.state.track_artist = ""
-                self.state.track_album = ""
-                self.state.track_pos = 0.0
-                self.state.track_dur = 0.0
-                self.state.track_art = None
-                self.state.lyrics_lines = []
-                self._sync_targets()
-                return
-
-            new_track = (title != self.state.track_title) or (artist != self.state.track_artist)
-            self.state.track_title = str(title or "")
-            self.state.track_artist = str(artist or "")
-            self.state.track_playing = playing
-            self.state.track_pos = max(0.0, float(pos_sec or 0.0))
-            self.state.track_dur = max(0.0, float(dur_sec or 0.0))
-            if new_track:
-                self.state.lyrics_lines = []
-
-            if thumb_bytes and isinstance(thumb_bytes, (bytes, bytearray)):
-                pm = QPixmap()
-                if pm.loadFromData(bytes(thumb_bytes)):
-                    self.state.track_art = pm
-                    self.state.track_color = vivid_color(pm)
-            elif accent_hex and isinstance(accent_hex, str) and accent_hex.startswith("#") and accent_hex != "#000000":
-                c = QColor(accent_hex)
-                if c.isValid():
-                    self.state.track_color = c
-
-            if playing:
-                self._ensure_ticking()
+    @Slot(str, str, str, str, bytes, float, float)
+    def _on_media_updated(
+        self,
+        status: str,
+        title: str,
+        artist: str,
+        accent_hex: str,
+        thumb_bytes: bytes,
+        pos_sec: float,
+        dur_sec: float,
+    ) -> None:
+        playing = status == "Playing"
+        idle = status == "Idle"
+        if idle:
+            self.state.track_playing = False
+            self.state.track_title = ""
+            self.state.track_artist = ""
+            self.state.track_album = ""
+            self.state.track_pos = 0.0
+            self.state.track_dur = 0.0
+            self.state.track_art = None
+            self.state.lyrics_lines = []
             self._sync_targets()
-            self.update()
             return
 
-        # Fallback dict payload support
-        info = args[0] if isinstance(args[0], dict) else None
-        if info is None:
-            return
-        title = str(info.get("title", "") or "")
-        artist = str(info.get("artist", "") or "")
-        album = str(info.get("album", "") or "")
-        playing = bool(info.get("playing", info.get("is_playing", False)))
-        pos = float(info.get("position", info.get("pos", 0.0)) or 0.0)
-        dur = float(info.get("duration", info.get("dur", 0.0)) or 0.0)
-
-        self.state.track_title = title
-        self.state.track_artist = artist
-        self.state.track_album = album
+        new_track = (title != self.state.track_title) or (artist != self.state.track_artist)
+        self.state.track_title = str(title or "")
+        self.state.track_artist = str(artist or "")
         self.state.track_playing = playing
-        self.state.track_pos = pos
-        self.state.track_dur = dur
+        self.state.track_pos = max(0.0, float(pos_sec or 0.0))
+        self.state.track_dur = max(0.0, float(dur_sec or 0.0))
+        if new_track:
+            self.state.lyrics_lines = []
 
-        art = info.get("thumbnail") or info.get("art") or info.get("pixmap")
-        if isinstance(art, QPixmap) and not art.isNull():
-            self.state.track_art = art
-            self.state.track_color = vivid_color(art)
+        if thumb_bytes and isinstance(thumb_bytes, (bytes, bytearray)):
+            pm = QPixmap()
+            if pm.loadFromData(bytes(thumb_bytes)):
+                self.state.track_art = pm
+                self.state.track_color = vivid_color(pm)
+        elif accent_hex and isinstance(accent_hex, str) and accent_hex.startswith("#") and accent_hex != "#000000":
+            c = QColor(accent_hex)
+            if c.isValid():
+                self.state.track_color = c
+
         if playing:
             self._ensure_ticking()
         self._sync_targets()
+        self.update()
 
     def apply_notch_settings(self) -> None:
         """Reload notch look, shape, and mascot settings live from SettingsManager."""
         self._theme = Theme(is_glass=self._sm.get_bool("notch_glass_mode", True), glass_light=0.18)
         self._is_pill = self._sm.get_bool("notch_pill_style", False)
         self.state.show_mascot = self._sm.get_bool("notch_show_mascot", True)
+        self.state.use_24h = self._sm.get_bool("notch_clock_24h", True)
         if hasattr(self._sm, "get_str"):
             self._mascot.set_shape(self._sm.get_str("notch_mascot_shape", "cloud") or "cloud")
             self._mascot.set_color(self._sm.get_str("notch_mascot_color", "cloud") or "cloud")
@@ -1157,9 +1138,10 @@ class AmbientNotch(QWidget):
     def closeEvent(self, event) -> None:
         self._frame_timer.stop()
         self._poll_timer.stop()
-        if self._weather_mon is not None:
-            try:
-                self._weather_mon.stop()
-            except Exception:
-                pass
+        for mon in (self._media_mon, self._notif_mon, self._weather_mon):
+            if mon is not None:
+                try:
+                    mon.stop()
+                except Exception:
+                    pass
         super().closeEvent(event)

@@ -187,8 +187,9 @@ class NotchState:
     hover_pos: QPointF = field(default_factory=lambda: QPointF(-999, -999))
     pressed_action: str = ""
 
-    # Mascot
+    # Mascot & clock
     show_mascot: bool = True
+    use_24h: bool = True
 
 
 # Tab definitions (id, label, icon_name, fill_icon_name)
@@ -291,7 +292,7 @@ def paint_closed(
 
     # Center clock (or song title when playing)
     painter.save()
-    t_str = now.strftime("%H:%M")
+    t_str = now.strftime("%H:%M") if state.use_24h else now.strftime("%I:%M %p").lstrip("0")
     if state.track_playing and state.track_title:
         painter.setFont(qfont(13.0, 600))
         painter.setPen(white_alpha(0.95))
@@ -505,7 +506,7 @@ def paint_header(
     rx -= 28.0
 
     now = datetime.datetime.now()
-    time_str = now.strftime("%H:%M")
+    time_str = now.strftime("%H:%M") if state.use_24h else now.strftime("%I:%M %p").lstrip("0")
     date_str = now.strftime("%a %#d %b") if hasattr(now, "strftime") else now.strftime("%a %d %b")
     try:
         date_str = now.strftime("%a %#d %b")

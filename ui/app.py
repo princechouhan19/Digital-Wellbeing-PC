@@ -235,9 +235,10 @@ class DigitalWellbeingApp:
                 self._manual_update_check_in_progress = False
 
                 ver = info.get("version", "")
+                notes = info.get("notes", "") or ""
                 page = self._loaded_page("_settings_page")
                 if page:
-                    page.set_update_available(ver)
+                    page.set_update_available(ver, notes=notes)
 
                 # If this was an automatic background check and user already dismissed it this session, skip modal dialog
                 if not is_manual and self._update_dismissed_this_session:

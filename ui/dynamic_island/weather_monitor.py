@@ -12,6 +12,52 @@ import urllib.request
 from PySide6.QtCore import QThread, Signal
 
 
+# Preset cities (label, lat, lon) for instant selection without IP-gateway inaccuracies
+PRESET_CITIES: list[tuple[str, float, float]] = [
+    ("Jaipur, Rajasthan", 26.9124, 75.7873),
+    ("Jodhpur, Rajasthan", 26.2389, 73.0243),
+    ("Udaipur, Rajasthan", 24.5854, 73.7125),
+    ("Kota, Rajasthan", 25.2138, 75.8648),
+    ("Ajmer, Rajasthan", 26.4499, 74.6399),
+    ("Bikaner, Rajasthan", 28.0229, 73.3119),
+    ("Alwar, Rajasthan", 27.5530, 76.6346),
+    ("Bhilwara, Rajasthan", 25.3407, 74.6313),
+    ("Sikar, Rajasthan", 27.6094, 75.1399),
+    ("Bharatpur, Rajasthan", 27.2152, 77.4926),
+    ("New Delhi, India", 28.6139, 77.2090),
+    ("Mumbai, India", 19.0760, 72.8777),
+    ("Bengaluru, India", 12.9716, 77.5946),
+    ("Hyderabad, India", 17.3850, 78.4867),
+    ("Chennai, India", 13.0827, 80.2707),
+    ("Kolkata, India", 22.5726, 88.3639),
+    ("Pune, India", 18.5204, 73.8567),
+    ("Ahmedabad, India", 23.0225, 72.5714),
+    ("London, UK", 51.5072, -0.1276),
+    ("New York, USA", 40.7128, -74.0060),
+    ("San Francisco, USA", 37.7749, -122.4194),
+    ("Dubai, UAE", 25.2048, 55.2708),
+    ("Singapore", 1.3521, 103.8198),
+    ("Tokyo, Japan", 35.6762, 139.6503),
+]
+
+_STATE_TO_CAPITAL: dict[str, str] = {
+    "rajasthan": "Jaipur",
+    "maharashtra": "Mumbai",
+    "karnataka": "Bengaluru",
+    "tamil nadu": "Chennai",
+    "gujarat": "Ahmedabad",
+    "telangana": "Hyderabad",
+    "west bengal": "Kolkata",
+    "uttar pradesh": "Lucknow",
+    "madhya pradesh": "Bhopal",
+    "punjab": "Chandigarh",
+    "haryana": "Chandigarh",
+    "kerala": "Kochi",
+    "bihar": "Patna",
+    "delhi": "New Delhi",
+}
+
+
 class WeatherMonitor(QThread):
     weather_updated = Signal(dict)
 
@@ -59,20 +105,24 @@ class WeatherMonitor(QThread):
 
     def set_location(self, city: str) -> tuple[bool, str, float, float]:
         try:
-            q = urllib.parse.quote(city.strip())
-            geo_url = f"https://geocoding-api.open-meteo.com/v1/search?name={q}&count=1&language=en&format=json"
-            req = urllib.request.Request(geo_url, headers={"User-Agent": "DigitalWellbeing/4.5.1"})
+            raw = city.strip()
+            lookup = _STATE_TO_CAPITAL.get(raw.lower(), raw)
+            q = urllib.parse.quote(lookup)
+            geo_url = f"https://geocoding-api.open-meteo.com/v1/search?name={q}&count=5&language=en&format=json"
+            req = urllib.request.Request(geo_url, headers={"User-Agent": "DigitalWellbeing/4.5.2"})
             with urllib.request.urlopen(req, timeout=6) as resp:
                 res = json.loads(resp.read().decode("utf-8"))
             if res.get("results"):
-                result = res["results"][0]
-                country = result.get("country", "")
+                # Prefer Indian match if searching a state/capital
+                results = res["results"]
+                result = next((r for r in results if r.get("country_code") == "IN"), results[0])
+                country = result.get("admin1") or result.get("country", "")
                 self.city = f"{result['name']}, {country}".strip(", ")
                 self.lat = float(result["latitude"])
                 self.lon = float(result["longitude"])
                 self.refresh()
                 return True, self.city, self.lat, self.lon
-            return False, "City not found", 0.0, 0.0
+            return False, f"City not found for '{raw}'. Try a city like Jaipur or Jodhpur.", 0.0, 0.0
         except Exception as e:
             return False, str(e), 0.0, 0.0
 

@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.5.3] — 2026-12-24
+
+### Fixed
+- **Live YouTube Media Sync in Dynamic Notch** (`ui/widgets/notch/island.py`):
+  - Fixed PySide6 cross-thread signal marshalling by replacing `*args` with explicit `@Slot(str, str, str, str, bytes, float, float)` and `@Slot(list)` signatures on `_on_media_updated` and `_on_lyrics_list_updated`, so YouTube cover art, song name, artist, live progress bar, and synced lyrics update reliably.
+  - Added clean shutdown of `MediaMonitor`, `NotificationMonitor`, and `WeatherMonitor` in `closeEvent()`.
+
+### Added
+- **What's New Release Notes in Settings → About & Updates** (`ui/pages/settings.py`, `ui/app.py`):
+  - Displays the incoming version's release notes directly inside the update card whenever a new version is available.
+- **Notch Weather City Dropdown & State Lookup** (`ui/dynamic_island/weather_monitor.py`, `ui/pages/settings.py`):
+  - Added a 24-city preset dropdown (including Jaipur, Jodhpur, Udaipur, Kota, Ajmer, Bikaner, Alwar, Bhilwara, Sikar, Bharatpur) so users aren't misrouted by ISP gateways, plus state-to-capital lookup (`"Rajasthan"` → `Jaipur, Rajasthan`).
+- **12-Hour / 24-Hour Clock Setting** (`ui/pages/settings.py`, `ui/widgets/notch/island.py`, `ui/widgets/notch/pages.py`):
+  - Added **Use 24-Hour Clock** toggle to switch the Dynamic Notch between `9:05 PM` and `21:05` live.
+
 ## [4.5.2] — 2026-12-24
 
 ### Added
