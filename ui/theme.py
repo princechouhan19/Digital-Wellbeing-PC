@@ -316,12 +316,14 @@ class ThemeManager(QObject):
         QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{ background: transparent; }}
 
         /* ─── Cards — Apple inset grouped style ─────────────────────────────── */
-        QFrame#v2_card, QFrame#stat_card {{
+        QFrame#v2_card, QFrame#stat_card, QFrame#surface_card,
+        QFrame#content_card {{
             background-color: {self.color('card_bg')};
             border: 1px solid {self.color('border')};
             border-radius: {ds.RADIUS['lg']}px;
         }}
-        QFrame#v2_card:hover, QFrame#stat_card:hover {{
+        QFrame#v2_card:hover, QFrame#stat_card:hover,
+        QFrame#surface_card:hover, QFrame#content_card:hover {{
             background-color: {self.color('card_hover')};
             border: 1px solid {self.color('border_hover')};
         }}
@@ -341,7 +343,7 @@ class ThemeManager(QObject):
             color: {self.color('text_main')};
             border: 1px solid {self.color('border')};
             border-radius: {ds.RADIUS['md']}px;
-            padding: 7px 14px;
+            padding: 8px 14px;
             font-size: 13px;
             font-weight: 500;
         }}
@@ -358,6 +360,29 @@ class ThemeManager(QObject):
         QPushButton:disabled {{
             color: {self.color('text_muted')};
             background-color: {self.color('surface_secondary')};
+            border-color: {self.color('border')};
+        }}
+        QPushButton#secondary_pill_btn {{
+            background: {self.color('surface_secondary')};
+            border-color: {self.color('border')};
+        }}
+        QPushButton#preset_btn, QPushButton#ghost_btn, QPushButton#quiet_btn {{
+            background: transparent;
+            color: {self.color('text_sub')};
+            border-color: transparent;
+        }}
+        QPushButton#preset_btn:hover, QPushButton#ghost_btn:hover, QPushButton#quiet_btn:hover {{
+            background: {self.color('surface_hover')};
+            color: {self.color('text_main')};
+            border-color: {self.color('border')};
+        }}
+        QPushButton#icon_btn, QPushButton#icon_button {{
+            background: transparent;
+            border-color: transparent;
+            padding: 6px;
+        }}
+        QPushButton#icon_btn:hover, QPushButton#icon_button:hover {{
+            background: {self.color('surface_hover')};
             border-color: {self.color('border')};
         }}
         QPushButton#primary_pill_btn, QPushButton#primary_btn,
@@ -419,6 +444,7 @@ class ThemeManager(QObject):
             border-color: {self.color('accent_tint_border')};
             font-weight: 600;
         }}
+        QTabBar::tab:disabled {{ color: {self.color('text_muted')}; }}
         QGroupBox {{
             color: {self.color('text_main')};
             border: 1px solid {self.color('border')};
@@ -490,6 +516,12 @@ class ThemeManager(QObject):
         QDateTimeEdit:focus, QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus {{
             border: 1px solid {self.color('accent')};
             background-color: {self.color('surface_elevated')};
+        }}
+        QComboBox:disabled, QSpinBox:disabled, QDateEdit:disabled, QTimeEdit:disabled,
+        QDateTimeEdit:disabled, QLineEdit:disabled, QTextEdit:disabled, QPlainTextEdit:disabled {{
+            color: {self.color('text_muted')};
+            background-color: {self.color('surface_secondary')};
+            border-color: {self.color('border')};
         }}
         QComboBox::drop-down {{
             subcontrol-origin: padding;
@@ -583,6 +615,7 @@ class ThemeManager(QObject):
             background-color: {self.color('accent')};
             border-color: {self.color('accent')};
         }}
+        QCheckBox:disabled, QRadioButton:disabled {{ color: {self.color('text_muted')}; }}
         QRadioButton {{
             color: {self.color('text_main')};
             spacing: 9px;

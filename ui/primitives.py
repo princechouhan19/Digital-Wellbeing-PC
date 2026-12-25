@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QSize
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -52,11 +52,7 @@ def section_spacing(compact: Optional[bool] = None) -> int:
 
 
 def apply_canonical_page_style(widget: QWidget, tm=None) -> None:
-    """Apply shared type and surface rules after a page's feature styles.
-
-    Page-specific styles can still define feature colors and states. This final
-    layer keeps shared headings and cards aligned with the product system.
-    """
+    """Apply the shared page, card, and typography layer after feature styles."""
     tm = tm or ThemeManager.instance()
     shared = f"""
         QLabel#page_title {{
@@ -77,13 +73,24 @@ def apply_canonical_page_style(widget: QWidget, tm=None) -> None:
             letter-spacing: 1px;
         }}
         QFrame#v2_card, QFrame#stat_card, QFrame#dense_card,
-        QFrame#fluent_card, QFrame#settings_card {{
+        QFrame#fluent_card, QFrame#settings_card, QFrame#surface_card,
+        QFrame#content_card {{
             background-color: {tm.color('card_bg')};
             border: 1px solid {tm.color('border')};
             border-radius: {ds.RADIUS['lg']}px;
         }}
+        QFrame#v2_card:hover, QFrame#stat_card:hover, QFrame#dense_card:hover,
+        QFrame#fluent_card:hover, QFrame#settings_card:hover,
+        QFrame#surface_card:hover, QFrame#content_card:hover {{
+            background-color: {tm.color('card_hover')};
+            border-color: {tm.color('border_hover')};
+        }}
     """
-    widget.setStyleSheet(widget.styleSheet() + "\n" + shared)
+    # Preserve the feature stylesheet once; theme changes replace this layer
+    # instead of concatenating duplicate rules on every signal delivery.
+    if not hasattr(widget, "_dw_canonical_style_base"):
+        widget._dw_canonical_style_base = widget.styleSheet()
+    widget.setStyleSheet(widget._dw_canonical_style_base + "\n" + shared)
 
 
 class Card(QFrame):
@@ -124,7 +131,8 @@ class Button(QPushButton):
         self.setObjectName(self._OBJECT_NAMES.get(variant, "secondary_pill_btn"))
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         if icon_name:
-            self.setIcon(get_icon(icon_name, ThemeManager.instance().color("text_sub"), 13))
+            self.setIcon(get_icon(icon_name, ThemeManager.instance().color("text_sub"), 16))
+            self.setIconSize(QSize(16, 16))
 
 
 class PageScaffold(QWidget):
