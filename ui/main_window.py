@@ -445,6 +445,16 @@ class MainWindow(QMainWindow):
         self._pages_by_attr[self._PAGE_ATTRS[index]] = page
         self._apply_density_to_page(page)
 
+        # One shared final style layer keeps all lazy-loaded pages on the same
+        # typography and surface tokens while retaining their feature styling.
+        from ui.primitives import apply_canonical_page_style
+        apply_canonical_page_style(page)
+        def refresh_shared_style(_is_dark: bool, target=page) -> None:
+            apply_canonical_page_style(target)
+        page._canonical_style_callback = refresh_shared_style
+        from ui.theme import ThemeManager
+        ThemeManager.instance().theme_changed.connect(refresh_shared_style)
+
         if index not in self._SELF_REFRESHING_PAGES and hasattr(page, "on_data_changed"):
             try:
                 page.on_data_changed()

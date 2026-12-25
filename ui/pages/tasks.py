@@ -379,150 +379,151 @@ class TaskEditDialog(QDialog):
         self._apply_theme()
 
     def _apply_theme(self) -> None:
-        self.setStyleSheet("""
-            QDialog#task_dialog {
-                background-color: #161618;
-                border: 1px solid rgba(255, 255, 255, 0.1);
+        tm = ThemeManager.instance()
+        self.setStyleSheet(f"""
+            QDialog#task_dialog {{
+                background-color: {tm.color('bg')};
+                border: 1px solid {tm.color('border_strong')};
                 border-radius: 14px;
-            }
-            QWidget#dialog_footer {
-                background-color: #1a1a1e;
-                border-top: 1px solid rgba(255, 255, 255, 0.08);
+            }}
+            QWidget#dialog_footer {{
+                background-color: {tm.color('surface')};
+                border-top: 1px solid {tm.color('border')};
                 border-bottom-left-radius: 14px;
                 border-bottom-right-radius: 14px;
-            }
-            QScrollArea {
+            }}
+            QScrollArea {{
                 background: transparent;
                 border: none;
-            }
-            QScrollBar:vertical {
+            }}
+            QScrollBar:vertical {{
                 background: transparent;
                 width: 8px;
                 margin: 0;
-            }
-            QScrollBar::handle:vertical {
-                background: rgba(255, 255, 255, 0.15);
+            }}
+            QScrollBar::handle:vertical {{
+                background: {tm.color('text_sub')};
                 border-radius: 4px;
                 min-height: 30px;
-            }
-            QScrollBar::handle:vertical:hover {
-                background: rgba(255, 255, 255, 0.3);
-            }
-            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+            }}
+            QScrollBar::handle:vertical:hover {{
+                background: {tm.color('text_main')};
+            }}
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
                 height: 0px;
-            }
-            QLabel#field_label {
+            }}
+            QLabel#field_label {{
                 font-size: 12px;
                 font-weight: 700;
                 color: #FFFFFF;
-            }
-            QLabel#section_mini_hdr {
+            }}
+            QLabel#section_mini_hdr {{
                 font-size: 10px;
                 font-weight: 700;
-                color: #8E8E93;
+                color: {tm.color('text_sub')};
                 letter-spacing: 1px;
-            }
-            QGroupBox#sched_group {
-                background-color: rgba(255, 255, 255, 0.03);
-                border: 1px solid rgba(255, 255, 255, 0.08);
+            }}
+            QGroupBox#sched_group {{
+                background-color: {tm.color('surface_secondary')};
+                border: 1px solid {tm.color('border')};
                 border-radius: 10px;
                 font-size: 11px;
                 font-weight: 700;
-                color: #8E8E93;
+                color: {tm.color('text_sub')};
                 margin-top: 10px;
                 padding-top: 10px;
-            }
-            QGroupBox#sched_group::title {
+            }}
+            QGroupBox#sched_group::title {{
                 subcontrol-origin: margin;
                 left: 12px;
                 padding: 0 4px;
-            }
-            QLineEdit, QSpinBox, QComboBox, QTimeEdit {
-                background: #202024;
-                border: 1px solid rgba(255, 255, 255, 0.12);
+            }}
+            QLineEdit, QSpinBox, QComboBox, QTimeEdit {{
+                background: {tm.color('input_bg')};
+                border: 1px solid {tm.color('input_border')};
                 border-radius: 8px;
                 padding: 6px 10px;
                 color: #FFFFFF;
                 font-size: 12px;
-            }
-            QLineEdit:focus, QTimeEdit:focus {
-                border-color: #0A84FF;
-            }
-            QPushButton#template_chip {
-                background: rgba(10, 132, 255, 0.12);
-                border: 1px solid rgba(10, 132, 255, 0.3);
+            }}
+            QLineEdit:focus, QTimeEdit:focus {{
+                border-color: {tm.color('accent')};
+            }}
+            QPushButton#template_chip {{
+                background: {tm.color('accent_tint_bg')};
+                border: 1px solid {tm.color('accent_tint_border')};
                 border-radius: 7px;
                 padding: 5px 10px;
                 font-size: 11px;
                 font-weight: 600;
-                color: #0A84FF;
-            }
-            QPushButton#template_chip:hover {
-                background: rgba(10, 132, 255, 0.22);
-            }
-            QPushButton#day_pill_btn {
-                background: #202024;
-                border: 1px solid rgba(255, 255, 255, 0.12);
+                color: {tm.color('accent')};
+            }}
+            QPushButton#template_chip:hover {{
+                background: {tm.color('accent_hover_bg')};
+            }}
+            QPushButton#day_pill_btn {{
+                background: {tm.color('input_bg')};
+                border: 1px solid {tm.color('input_border')};
                 border-radius: 8px;
                 padding: 6px 2px;
                 font-size: 11px;
                 font-weight: 700;
-                color: #8E8E93;
-            }
-            QPushButton#day_pill_btn:checked {
-                background: #0A84FF;
-                border-color: #0A84FF;
+                color: {tm.color('text_sub')};
+            }}
+            QPushButton#day_pill_btn:checked {{
+                background: {tm.color('accent')};
+                border-color: {tm.color('accent')};
                 color: #FFFFFF;
-            }
-            QPushButton#quick_day_chip {
-                background: rgba(255, 255, 255, 0.05);
-                border: 1px solid rgba(255, 255, 255, 0.08);
+            }}
+            QPushButton#quick_day_chip {{
+                background: {tm.color('surface_secondary')};
+                border: 1px solid {tm.color('border')};
                 border-radius: 6px;
                 padding: 3px 8px;
                 font-size: 10px;
-                color: #8E8E93;
-            }
-            QPushButton#quick_day_chip:hover {
-                color: #0A84FF;
-                border-color: rgba(10, 132, 255, 0.3);
-            }
-            QFrame#app_chip {
+                color: {tm.color('text_sub')};
+            }}
+            QPushButton#quick_day_chip:hover {{
+                color: {tm.color('accent')};
+                border-color: {tm.color('accent_tint_border')};
+            }}
+            QFrame#app_chip {{
                 background: rgba(10, 132, 255, 0.15);
                 border: 1px solid rgba(10, 132, 255, 0.35);
                 border-radius: 7px;
-            }
-            QLabel#chip_text {
+            }}
+            QLabel#chip_text {{
                 font-size: 11px;
                 font-weight: 600;
-                color: #0A84FF;
-            }
-            QPushButton#chip_del_btn {
+                color: {tm.color('accent')};
+            }}
+            QPushButton#chip_del_btn {{
                 background: transparent;
                 border: none;
-                color: #0A84FF;
+                color: {tm.color('accent')};
                 font-size: 10px;
-            }
-            QPushButton#primary_btn {
-                background-color: #0A84FF;
+            }}
+            QPushButton#primary_btn {{
+                background-color: {tm.color('accent')};
                 color: #FFFFFF;
                 border: none;
                 border-radius: 8px;
                 padding: 9px 18px;
                 font-weight: 700;
                 font-size: 12px;
-            }
-            QPushButton#primary_btn:hover {
-                background-color: #0071E3;
-            }
-            QPushButton#secondary_btn {
-                background-color: rgba(255, 255, 255, 0.08);
-                border: 1px solid rgba(255, 255, 255, 0.12);
-                color: #8E8E93;
+            }}
+            QPushButton#primary_btn:hover {{
+                background-color: {tm.color('accent_hover')};
+            }}
+            QPushButton#secondary_btn {{
+                background-color: {tm.color('border')};
+                border: 1px solid {tm.color('input_border')};
+                color: {tm.color('text_sub')};
                 border-radius: 8px;
                 padding: 8px 14px;
                 font-weight: 600;
                 font-size: 12px;
-            }
+            }}
         """)
 
     # ── Presets Handler ───────────────────────────────────────────────────────
@@ -790,6 +791,7 @@ class TaskCard(QFrame):
         self._setup_ui()
 
     def _setup_ui(self) -> None:
+        tm = ThemeManager.instance()
         layout = QHBoxLayout(self)
         layout.setContentsMargins(16, 14, 16, 14)
         layout.setSpacing(12)
@@ -845,11 +847,11 @@ class TaskCard(QFrame):
                 d_lbl = QLabel(short_name)
                 if idx in repeat_days:
                     if idx == today_idx:
-                        d_lbl.setStyleSheet("color: #FFFFFF; background: #0A84FF; border-radius: 4px; padding: 1px 4px; font-weight: 800; font-size: 9px;")
+                        d_lbl.setStyleSheet(f"color: #FFFFFF; background: {tm.color('accent')}; border-radius: 4px; padding: 1px 4px; font-weight: 700; font-size: 9px;")
                     else:
-                        d_lbl.setStyleSheet("color: #0A84FF; background: rgba(10, 132, 255, 0.15); border-radius: 4px; padding: 1px 4px; font-weight: 700; font-size: 9px;")
+                        d_lbl.setStyleSheet(f"color: {tm.color('accent_tint_text')}; background: {tm.color('accent_tint_bg')}; border-radius: 4px; padding: 1px 4px; font-weight: 600; font-size: 9px;")
                 else:
-                    d_lbl.setStyleSheet("color: #555555; font-size: 9px;")
+                    d_lbl.setStyleSheet(f"color: {tm.color('text_muted')}; font-size: 9px;")
                 dh.addWidget(d_lbl)
             meta_row.addWidget(days_w)
 
@@ -923,6 +925,7 @@ class TasksPage(QWidget):
         self._apply_theme(ThemeManager.instance().is_dark)
 
     def _setup_ui(self) -> None:
+        tm = ThemeManager.instance()
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.setSpacing(0)
@@ -980,7 +983,7 @@ class TasksPage(QWidget):
         # Divider
         div1 = QFrame()
         div1.setFrameShape(QFrame.Shape.VLine)
-        div1.setStyleSheet("color: rgba(255, 255, 255, 0.08);")
+        div1.setStyleSheet(f"color: {tm.color('separator')};")
         analytics_layout.addWidget(div1)
 
         # B. Monthly Consistency Line Graph
@@ -996,7 +999,7 @@ class TasksPage(QWidget):
         # Divider
         div2 = QFrame()
         div2.setFrameShape(QFrame.Shape.VLine)
-        div2.setStyleSheet("color: rgba(255, 255, 255, 0.08);")
+        div2.setStyleSheet(f"color: {tm.color('separator')};")
         analytics_layout.addWidget(div2)
 
         # C. Water Intake Tracker
@@ -1119,119 +1122,119 @@ class TasksPage(QWidget):
 
     def _apply_theme(self, is_dark: bool) -> None:
         tm = ThemeManager.instance()
-        self.setStyleSheet("""
-            QLabel#page_title { font-size: 26px; font-weight: 700; color: #FFFFFF; letter-spacing: -0.5px; }
-            QLabel#page_subtitle { font-size: 13px; color: #8E8E93; }
-            QLabel#section_header { font-size: 11px; font-weight: 700; color: #8E8E93; letter-spacing: 1.5px; text-transform: uppercase; margin-top: 6px; }
-            QFrame#analytics_container {
-                background-color: #161618;
-                border: 1px solid rgba(255, 255, 255, 0.08);
-                border-radius: 16px;
-            }
-            QLabel#analytics_hdr {
+        self.setStyleSheet(f"""
+            QLabel#page_title {{{{ font-size: 26px; font-weight: 700; color: {tm.color('text_main')}; letter-spacing: -0.6px; }}}}
+            QLabel#page_subtitle {{{{ font-size: 13px; color: {tm.color('text_sub')}; }}}}
+            QLabel#section_header {{{{ font-size: 10px; font-weight: 700; color: {tm.color('text_muted')}; letter-spacing: 1px; margin-top: 8px; }}}}
+            QFrame#analytics_container {{
+                background-color: {tm.color('surface_secondary')};
+                border: 1px solid {tm.color('border')};
+                border-radius: 14px;
+            }}
+            QLabel#analytics_hdr {{
                 font-size: 10px;
                 font-weight: 700;
-                color: #8E8E93;
-                letter-spacing: 1.2px;
+                color: {tm.color('text_muted')};
+                letter-spacing: 1px;
                 text-transform: uppercase;
-            }
-            QPushButton#accent_btn {
-                background-color: #0A84FF;
+            }}
+            QPushButton#accent_btn {{
+                background-color: {tm.color('accent')};
                 color: #FFFFFF;
                 border: none;
-                border-radius: 8px;
+                border-radius: 10px;
                 padding: 9px 18px;
-                font-weight: 700;
+                font-weight: 600;
                 font-size: 13px;
-            }
-            QPushButton#accent_btn:hover { background-color: #0071E3; }
-            QFrame#task_card {
-                background-color: #1C1C1E;
-                border: 1px solid rgba(255, 255, 255, 0.08);
+            }}
+            QPushButton#accent_btn:hover {{ background-color: {tm.color('accent_hover')}; }}
+            QFrame#task_card {{
+                background-color: {tm.color('card_bg')};
+                border: 1px solid {tm.color('border')};
                 border-radius: 14px;
-            }
-            QFrame#task_card:hover {
-                background-color: #242426;
-                border-color: rgba(255, 255, 255, 0.15);
-            }
-            QLabel#task_title { font-size: 15px; font-weight: 600; color: #FFFFFF; }
-            QLabel#task_title_completed { font-size: 15px; font-weight: 600; color: #636366; text-decoration: line-through; }
-            QLabel#task_cat_badge {
-                background: rgba(255, 255, 255, 0.06);
+            }}
+            QFrame#task_card:hover {{
+                background-color: {tm.color('card_hover')};
+                border-color: {tm.color('border_hover')};
+            }}
+            QLabel#task_title {{{{ font-size: 15px; font-weight: 600; color: {tm.color('text_main')}; }}}}
+            QLabel#task_title_completed {{{{ font-size: 15px; font-weight: 600; color: {tm.color('text_muted')}; text-decoration: line-through; }}}}
+            QLabel#task_cat_badge {{
+                background: {tm.color('surface_secondary')};
                 border-radius: 5px;
                 padding: 1px 6px;
                 font-size: 9px;
                 font-weight: 700;
-                color: #8E8E93;
-            }
-            QLabel#task_time_pill {
-                background: rgba(10, 132, 255, 0.15);
-                border: 1px solid rgba(10, 132, 255, 0.35);
-                border-radius: 6px;
+                color: {tm.color('text_muted')};
+            }}
+            QLabel#task_time_pill {{
+                background: {tm.color('accent_tint_bg')};
+                border: 1px solid {tm.color('accent_tint_border')};
+                border-radius: 8px;
                 padding: 2px 8px;
-                font-size: 11px;
-                font-weight: 700;
-                color: #0A84FF;
-            }
-            QLabel#task_today_note {
-                color: #30D158;
                 font-size: 11px;
                 font-weight: 600;
-                background: rgba(48, 209, 88, 0.12);
-                border-radius: 6px;
+                color: {tm.color('accent_tint_text')};
+            }}
+            QLabel#task_today_note {{
+                color: {tm.color('success_text')};
+                font-size: 11px;
+                font-weight: 600;
+                background: {tm.color('success_bg')};
+                border-radius: 8px;
                 padding: 2px 8px;
-            }
-            QLabel#task_meta { font-size: 11px; color: #8E8E93; }
-            QLabel#task_pill {
-                background: rgba(255, 255, 255, 0.06);
-                border: 1px solid rgba(255, 255, 255, 0.08);
-                border-radius: 6px;
+            }}
+            QLabel#task_meta {{{{ font-size: 11px; color: {tm.color('text_sub')}; }}}}
+            QLabel#task_pill {{
+                background: {tm.color('surface_secondary')};
+                border: 1px solid {tm.color('border')};
+                border-radius: 8px;
                 padding: 2px 8px;
                 font-size: 10px;
                 font-weight: 600;
-                color: #8E8E93;
-            }
-            QPushButton#task_check_btn {
-                background: rgba(255, 255, 255, 0.06);
-                border: 1.5px solid rgba(255, 255, 255, 0.18);
-                border-radius: 6px;
-            }
-            QPushButton#task_btn_edit {
-                background: rgba(255, 255, 255, 0.06);
-                border: 1px solid rgba(255, 255, 255, 0.1);
+                color: {tm.color('text_sub')};
+            }}
+            QPushButton#task_check_btn {{
+                background: {tm.color('surface_secondary')};
+                border: 1px solid {tm.color('border_strong')};
                 border-radius: 8px;
-                color: #8E8E93;
+            }}
+            QPushButton#task_btn_edit {{
+                background: {tm.color('surface_secondary')};
+                border: 1px solid {tm.color('border')};
+                border-radius: 10px;
+                color: {tm.color('text_sub')};
                 font-size: 12px;
                 padding: 6px 10px;
-            }
-            QPushButton#task_btn_edit:hover {
-                color: #0A84FF;
-                border-color: rgba(10, 132, 255, 0.4);
-            }
-            QPushButton#task_btn_start {
-                background-color: rgba(10, 132, 255, 0.15);
-                border: 1px solid rgba(10, 132, 255, 0.35);
-                border-radius: 8px;
-                color: #0A84FF;
-                font-weight: 700;
+            }}
+            QPushButton#task_btn_edit:hover {{
+                color: {tm.color('accent_tint_text')};
+                border-color: {tm.color('accent_tint_border')};
+            }}
+            QPushButton#task_btn_start {{
+                background-color: {tm.color('accent_tint_bg')};
+                border: 1px solid {tm.color('accent_tint_border')};
+                border-radius: 10px;
+                color: {tm.color('accent_tint_text')};
+                font-weight: 600;
                 font-size: 11px;
                 padding: 6px 12px;
-            }
-            QPushButton#task_btn_start:hover {
-                background-color: rgba(10, 132, 255, 0.25);
-            }
-            QPushButton#task_btn_del {
+            }}
+            QPushButton#task_btn_start:hover {{
+                background-color: {tm.color('accent_hover_bg')};
+            }}
+            QPushButton#task_btn_del {{
                 background: transparent;
                 border: none;
-                color: #636366;
+                color: {tm.color('text_muted')};
                 font-size: 12px;
                 padding: 4px;
-            }
-            QPushButton#task_btn_del:hover { color: #FF453A; }
-            QLabel#empty_state_lbl {
+            }}
+            QPushButton#task_btn_del:hover {{{{ color: {tm.color('danger_text')}; }}}}
+            QLabel#empty_state_lbl {{
                 font-size: 13px;
-                color: #8E8E93;
+                color: {tm.color('text_sub')};
                 padding: 40px;
                 line-height: 1.6;
-            }
+            }}
         """)

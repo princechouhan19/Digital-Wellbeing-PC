@@ -458,6 +458,7 @@ class ActivityPage(QWidget):
         self._refresh()
         
     def _update_lists(self, start_d: date, end_d: date) -> None:
+        from ui.theme import ThemeManager
         self._clear_layout(self._category_grid)
         self._clear_layout(self._apps_layout)
         
@@ -477,7 +478,7 @@ class ActivityPage(QWidget):
         cat_breakdown = summary.category_breakdown
         if not cat_breakdown:
             lbl = QLabel("No category data recorded.")
-            lbl.setStyleSheet("color: rgba(255, 255, 255, 0.4); font-size: 13px; font-weight: 500;")
+            lbl.setStyleSheet(f"color: {ThemeManager.instance().color('text_muted')}; font-size: 13px; font-weight: 500;")
             self._category_grid.addWidget(lbl, 0, 0)
         else:
             sorted_cats = sorted(cat_breakdown, key=lambda x: float(x.get("total_s", 0)), reverse=True)
@@ -500,7 +501,7 @@ class ActivityPage(QWidget):
         top_apps = summary.top_apps
         if not top_apps:
             lbl = QLabel("No application data recorded.")
-            lbl.setStyleSheet("color: rgba(255, 255, 255, 0.4); font-size: 13px; font-weight: 500;")
+            lbl.setStyleSheet(f"color: {ThemeManager.instance().color('text_muted')}; font-size: 13px; font-weight: 500;")
             self._apps_layout.addWidget(lbl)
         else:
             max_dur = top_apps[0]["total_s"] if top_apps else 0

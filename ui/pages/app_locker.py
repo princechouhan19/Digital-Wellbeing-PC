@@ -505,9 +505,9 @@ class AppLockerPage(QWidget):
                 color: {tm.color('text_sub')};
             }}
             QPushButton#locker_toggle_btn {{
-                background-color: {"#0A84FF" if self._alm.is_enabled else tm.color('surface_secondary')};
+                background-color: {tm.color('accent') if self._alm.is_enabled else tm.color('surface_secondary')};
                 color: white;
-                border: 1px solid {"#0A84FF" if self._alm.is_enabled else tm.color('border')};
+                border: 1px solid {tm.color('accent') if self._alm.is_enabled else tm.color('border')};
                 border-radius: 14px;
                 font-size: 11px;
                 font-weight: 700;
@@ -526,16 +526,16 @@ class AppLockerPage(QWidget):
                 background-color: {tm.color('accent_hover')};
             }}
             QPushButton#locker_danger_btn {{
-                background-color: rgba(255, 69, 58, 0.10);
-                color: #FF453A;
-                border: 1px solid rgba(255, 69, 58, 0.30);
+                background-color: {tm.color('danger_bg')};
+                color: {tm.color('danger_text')};
+                border: 1px solid {tm.color('danger_border')};
                 border-radius: 8px;
                 font-size: 12px;
                 font-weight: 600;
                 padding: 6px 14px;
             }}
             QPushButton#locker_danger_btn:hover {{
-                background-color: rgba(255, 69, 58, 0.22);
+                background-color: {tm.color('danger_border')};
                 color: white;
             }}
             QLabel#locker_empty_label {{
@@ -546,18 +546,18 @@ class AppLockerPage(QWidget):
             QLabel#locker_hello_badge_ok {{
                 font-size: 12px;
                 font-weight: 600;
-                color: #0A84FF;
-                background: rgba(10, 132, 255, 0.14);
-                border: 1px solid rgba(10, 132, 255, 0.30);
+                color: {tm.color('accent_tint_text')};
+                background: {tm.color('accent_tint_bg')};
+                border: 1px solid {tm.color('accent_tint_border')};
                 border-radius: 8px;
                 padding: 8px 14px;
             }}
             QLabel#locker_hello_badge_warn {{
                 font-size: 12px;
                 font-weight: 600;
-                color: #FF9F0A;
-                background: rgba(255, 159, 10, 0.14);
-                border: 1px solid rgba(255, 159, 10, 0.30);
+                color: {tm.color('warning_text')};
+                background: {tm.color('warning_bg')};
+                border: 1px solid {tm.color('warning_border')};
                 border-radius: 8px;
                 padding: 8px 14px;
             }}
@@ -577,7 +577,7 @@ class AppLockerPage(QWidget):
                 font-weight: 500;
             }}
             QRadioButton#locker_radio:checked {{
-                color: #0A84FF;
+                color: {tm.color('accent_tint_text')};
                 font-weight: 700;
             }}
             QRadioButton#locker_radio::indicator {{
@@ -591,8 +591,8 @@ class AppLockerPage(QWidget):
                 border-color: {'#6E6E73' if is_dark else 'rgba(0, 0, 0, 0.45)'};
             }}
             QRadioButton#locker_radio::indicator:checked {{
-                border-color: #0A84FF;
-                background-color: #0A84FF;
+                border-color: {tm.color('accent')};
+                background-color: {tm.color('accent')};
             }}
             QFrame#locker_sep {{
                 background: {tm.color('border')};
@@ -634,23 +634,23 @@ class AppLockerPage(QWidget):
                 font-size: 10px;
                 font-weight: 700;
                 letter-spacing: 1px;
-                color: #FF9F0A;
-                background: rgba(255, 159, 10, 0.14);
-                border: 1px solid rgba(255, 159, 10, 0.32);
+                color: {tm.color('warning_text')};
+                background: {tm.color('warning_bg')};
+                border: 1px solid {tm.color('warning_border')};
                 border-radius: 8px;
                 padding: 2px 8px;
             }}
             QPushButton#locker_remove_btn {{
-                background-color: rgba(255, 69, 58, 0.10);
-                color: #FF453A;
-                border: 1px solid rgba(255, 69, 58, 0.30);
+                background-color: {tm.color('danger_bg')};
+                color: {tm.color('danger_text')};
+                border: 1px solid {tm.color('danger_border')};
                 border-radius: 8px;
                 padding: 5px 14px;
                 font-size: 12px;
                 font-weight: 600;
             }}
             QPushButton#locker_remove_btn:hover {{
-                background-color: rgba(255, 69, 58, 0.24);
+                background-color: {tm.color('danger_border')};
                 color: white;
             }}
         """)

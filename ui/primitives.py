@@ -51,6 +51,41 @@ def section_spacing(compact: Optional[bool] = None) -> int:
     return 18 if compact else ds.PAGE_SECTION_SPACING
 
 
+def apply_canonical_page_style(widget: QWidget, tm=None) -> None:
+    """Apply shared type and surface rules after a page's feature styles.
+
+    Page-specific styles can still define feature colors and states. This final
+    layer keeps shared headings and cards aligned with the product system.
+    """
+    tm = tm or ThemeManager.instance()
+    shared = f"""
+        QLabel#page_title {{
+            color: {tm.color('text_main')};
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: -0.6px;
+        }}
+        QLabel#page_subtitle {{
+            color: {tm.color('text_sub')};
+            font-size: 13px;
+            font-weight: 400;
+        }}
+        QLabel#section_header {{
+            color: {tm.color('text_muted')};
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }}
+        QFrame#v2_card, QFrame#stat_card, QFrame#dense_card,
+        QFrame#fluent_card, QFrame#settings_card {{
+            background-color: {tm.color('card_bg')};
+            border: 1px solid {tm.color('border')};
+            border-radius: {ds.RADIUS['lg']}px;
+        }}
+    """
+    widget.setStyleSheet(widget.styleSheet() + "\n" + shared)
+
+
 class Card(QFrame):
     """Standard surface card with token-based padding and a body layout."""
 

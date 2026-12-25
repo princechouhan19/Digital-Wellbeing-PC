@@ -278,8 +278,29 @@ class ThemeManager(QObject):
             border: none;
             outline: none;
         }}
+        QLabel#page_title {{
+            color: {self.color('text_main')};
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: -0.6px;
+        }}
+        QLabel#page_subtitle {{
+            color: {self.color('text_sub')};
+            font-size: 13px;
+            font-weight: 400;
+        }}
+        QLabel#section_header {{
+            color: {self.color('text_muted')};
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }}
         QMainWindow, QWidget#content_area {{
             background: {self.color('bg')};
+        }}
+        QDialog {{
+            background-color: {self.color('bg')};
+            color: {self.color('text_main')};
         }}
 
         /* ─── Scrollbars — macOS overlay style ──────────────────────────────── */
@@ -314,8 +335,142 @@ class ThemeManager(QObject):
             border: 1px solid {self.color('border_hover')};
         }}
 
+        /* ─── Shared controls — consistent across pages and dialogs ────────── */
+        QPushButton {{
+            background-color: {self.color('surface_secondary')};
+            color: {self.color('text_main')};
+            border: 1px solid {self.color('border')};
+            border-radius: {ds.RADIUS['md']}px;
+            padding: 7px 14px;
+            font-size: 13px;
+            font-weight: 500;
+        }}
+        QPushButton:hover {{
+            background-color: {self.color('surface_hover')};
+            border-color: {self.color('border_hover')};
+        }}
+        QPushButton:pressed {{
+            background-color: {self.color('surface_pressed')};
+        }}
+        QPushButton:focus {{
+            border: 1px solid {self.color('accent')};
+        }}
+        QPushButton:disabled {{
+            color: {self.color('text_muted')};
+            background-color: {self.color('surface_secondary')};
+            border-color: {self.color('border')};
+        }}
+        QPushButton#primary_pill_btn, QPushButton#primary_btn,
+        QPushButton#primary_action_btn, QPushButton#save_btn {{
+            color: #FFFFFF;
+            background: {self.color('accent')};
+            border: 1px solid {self.color('accent')};
+            font-weight: 600;
+        }}
+        QPushButton#primary_pill_btn:hover, QPushButton#primary_btn:hover,
+        QPushButton#primary_action_btn:hover, QPushButton#save_btn:hover {{
+            background: {self.color('accent_hover')};
+            border-color: {self.color('accent_hover')};
+        }}
+        QPushButton#danger_btn, QPushButton#active_stop_btn {{
+            color: {self.color('danger_text')};
+            background: {self.color('danger_bg')};
+            border-color: {self.color('danger_border')};
+            font-weight: 600;
+        }}
+        QPushButton#danger_btn:hover, QPushButton#active_stop_btn:hover {{
+            background: {self.color('danger_border')};
+        }}
+        QToolButton {{
+            color: {self.color('text_sub')};
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: {ds.RADIUS['sm']}px;
+            padding: 5px;
+        }}
+        QToolButton:hover {{
+            color: {self.color('text_main')};
+            background: {self.color('surface_hover')};
+            border-color: {self.color('border')};
+        }}
+        QTabWidget::pane {{
+            background: transparent;
+            border: 1px solid {self.color('border')};
+            border-radius: {ds.RADIUS['lg']}px;
+            top: -1px;
+        }}
+        QTabBar::tab {{
+            color: {self.color('text_sub')};
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: {ds.RADIUS['sm']}px;
+            padding: 8px 14px;
+            margin: 2px;
+            font-size: 12px;
+            font-weight: 500;
+        }}
+        QTabBar::tab:hover {{
+            color: {self.color('text_main')};
+            background: {self.color('surface_hover')};
+        }}
+        QTabBar::tab:selected {{
+            color: {self.color('accent_tint_text')};
+            background: {self.color('accent_tint_bg')};
+            border-color: {self.color('accent_tint_border')};
+            font-weight: 600;
+        }}
+        QGroupBox {{
+            color: {self.color('text_main')};
+            border: 1px solid {self.color('border')};
+            border-radius: {ds.RADIUS['lg']}px;
+            margin-top: 10px;
+            padding: 14px 12px 10px 12px;
+            font-weight: 600;
+        }}
+        QGroupBox::title {{
+            subcontrol-origin: margin;
+            left: 14px;
+            padding: 0 5px;
+            color: {self.color('text_sub')};
+        }}
+        QListWidget, QTreeWidget, QTableWidget, QTableView {{
+            color: {self.color('text_main')};
+            background: {self.color('surface')};
+            alternate-background-color: {self.color('surface_secondary')};
+            border: 1px solid {self.color('border')};
+            border-radius: {ds.RADIUS['md']}px;
+            gridline-color: {self.color('separator')};
+            selection-background-color: {self.color('accent_tint_bg')};
+            selection-color: {self.color('text_main')};
+            outline: none;
+        }}
+        QHeaderView::section {{
+            color: {self.color('text_sub')};
+            background: {self.color('surface_secondary')};
+            border: none;
+            border-bottom: 1px solid {self.color('border')};
+            padding: 8px 10px;
+            font-size: 11px;
+            font-weight: 600;
+        }}
+        QListWidget::item, QTreeWidget::item, QTableWidget::item,
+        QTableView::item {{
+            padding: 7px 9px;
+            border-radius: {ds.RADIUS['sm']}px;
+        }}
+        QListWidget::item:hover, QTreeWidget::item:hover,
+        QTableWidget::item:hover, QTableView::item:hover {{
+            background: {self.color('surface_hover')};
+        }}
+        QListWidget::item:selected, QTreeWidget::item:selected,
+        QTableWidget::item:selected, QTableView::item:selected {{
+            background: {self.color('accent_tint_bg')};
+            color: {self.color('text_main')};
+        }}
+
         /* ─── Inputs — Apple continuous feel ────────────────────────────────── */
-        QComboBox, QSpinBox, QLineEdit {{
+        QComboBox, QSpinBox, QDateEdit, QTimeEdit, QDateTimeEdit, QLineEdit,
+        QTextEdit, QPlainTextEdit {{
             background-color: {self.color('input_bg')};
             border: 1px solid {self.color('input_border')};
             border-radius: {ds.RADIUS['md']}px;
@@ -325,10 +480,14 @@ class ThemeManager(QObject):
             selection-background-color: {self.color('accent')};
             selection-color: #FFFFFF;
         }}
-        QComboBox:hover, QSpinBox:hover, QLineEdit:hover {{
+        QLineEdit::placeholder {{ color: {self.color('text_muted')}; }}
+        QTextEdit, QPlainTextEdit {{ padding: 8px 10px; }}
+        QComboBox:hover, QSpinBox:hover, QDateEdit:hover, QTimeEdit:hover,
+        QDateTimeEdit:hover, QLineEdit:hover {{
             border-color: {self.color('input_hover')};
         }}
-        QComboBox:focus, QSpinBox:focus, QLineEdit:focus {{
+        QComboBox:focus, QSpinBox:focus, QDateEdit:focus, QTimeEdit:focus,
+        QDateTimeEdit:focus, QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus {{
             border: 1px solid {self.color('accent')};
             background-color: {self.color('surface_elevated')};
         }}
@@ -424,6 +583,42 @@ class ThemeManager(QObject):
             background-color: {self.color('accent')};
             border-color: {self.color('accent')};
         }}
+        QRadioButton {{
+            color: {self.color('text_main')};
+            spacing: 9px;
+        }}
+        QRadioButton::indicator {{
+            width: 17px;
+            height: 17px;
+            border-radius: 9px;
+            border: 1px solid {self.color('input_border')};
+            background: {self.color('input_bg')};
+        }}
+        QRadioButton::indicator:hover {{ border-color: {self.color('accent')}; }}
+        QRadioButton::indicator:checked {{
+            background: {self.color('accent')};
+            border: 4px solid {self.color('accent')};
+        }}
+
+        /* ─── Sliders — precise, quiet range controls ─────────────────────── */
+        QSlider::groove:horizontal {{
+            height: 4px;
+            border-radius: 2px;
+            background: {self.color('track')};
+        }}
+        QSlider::sub-page:horizontal {{
+            border-radius: 2px;
+            background: {self.color('accent')};
+        }}
+        QSlider::handle:horizontal {{
+            width: 16px;
+            height: 16px;
+            margin: -6px 0;
+            border-radius: 8px;
+            background: {self.color('surface_elevated')};
+            border: 1px solid {self.color('border_strong')};
+        }}
+        QSlider::handle:horizontal:hover {{ border-color: {self.color('accent')}; }}
 
         /* ─── Tooltip ───────────────────────────────────────────────────────── */
         QToolTip {{
